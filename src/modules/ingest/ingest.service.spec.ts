@@ -35,16 +35,17 @@ describe('IngestService', () => {
     await rm(dataDir, { recursive: true });
   });
 
-  it('deletes old chunks and saves one row per new chunk', async () => {
+  it('deletes old chunks and saved answers, and saves one row per new chunk', async () => {
     await writeFile(join(dataDir, 'a.md'), 'first file');
     await writeFile(join(dataDir, 'b.txt'), 'second file');
 
     await expect(service.ingest(dataDir)).resolves.toBe(2);
 
     expect(transaction).toHaveBeenCalledTimes(1);
-    const [deleteQuery, firstInsert, secondInsert] =
+    const [deleteChunks, deleteAnswers, firstInsert, secondInsert] =
       transaction.mock.calls[0][0];
-    expect(deleteQuery.sql).toContain('DELETE FROM chunks');
+    expect(deleteChunks.sql).toContain('DELETE FROM chunks');
+    expect(deleteAnswers.sql).toContain('DELETE FROM cached_answers');
     expect(firstInsert.sql).toContain("to_tsvector('english'");
     expect(firstInsert.values).toEqual([
       'first file',

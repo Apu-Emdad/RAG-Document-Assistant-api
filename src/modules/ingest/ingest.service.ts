@@ -51,6 +51,8 @@ export class IngestService {
     // Runs as one transaction, so a failed save keeps the old chunks.
     await this.prisma.$transaction([
       this.prisma.$executeRaw`DELETE FROM chunks`,
+      // Saved answers were written from the old chunks.
+      this.prisma.$executeRaw`DELETE FROM cached_answers`,
       ...chunks.map(
         ({ content, source, embedding }) =>
           this.prisma.$executeRaw`

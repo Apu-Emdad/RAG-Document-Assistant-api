@@ -15,13 +15,25 @@ describe('Ask (e2e)', () => {
   const embed = vi.fn().mockResolvedValue([0.1, 0.2]);
   const generate = vi.fn().mockResolvedValue('Ingest prepares documents.');
   const queryRaw = vi.fn();
+  const executeRaw = vi.fn().mockResolvedValue(1);
+
+  // What the database returns: the chunks of the search, and the saved answer of the cache.
+  let chunkRows: unknown[];
+  let savedRows: unknown[];
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    queryRaw.mockResolvedValue(rows.map((row) => ({ ...row, distance: 0.3 })));
+    chunkRows = rows.map((row) => ({ ...row, distance: 0.3 }));
+    savedRows = [];
+    queryRaw.mockImplementation((strings: TemplateStringsArray) =>
+      Promise.resolve(
+        strings.join('?').includes('cached_answers') ? savedRows : chunkRows,
+      ),
+    );
+
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
-      .useValue({ $queryRaw: queryRaw })
+      .useValue({ $queryRaw: queryRaw, $executeRaw: executeRaw })
       .overrideProvider(OllamaService)
       .useValue({ embed, generate })
       .compile();
@@ -54,13 +66,68 @@ describe('Ask (e2e)', () => {
     );
   });
 
+  it('makes the embedding of the question once', async () => {
+    await request(app.getHttpServer())
+      .post('/api/ask')
+      .send({ question: 'What is ingest?' })
+      .expect(200);
+
+    expect(embed).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves the new answer with the embedding of the question', async () => {
+    await request(app.getHttpServer())
+      .post('/api/ask')
+      .send({ question: 'What is ingest?' })
+      .expect(200);
+
+    expect(executeRaw).toHaveBeenCalledTimes(1);
+    const [strings, ...values] = executeRaw.mock.calls[0];
+    expect(strings.join('?')).toContain('INSERT INTO cached_answers');
+    expect(values).toEqual([
+      '[0.1,0.2]',
+      'Ingest prepares documents.',
+      JSON.stringify(rows),
+    ]);
+  });
+
+  it('returns the saved answer without searching or calling the model', async () => {
+    savedRows = [{ answer: 'Saved answer.', sources: rows }];
+
+    const response = await request(app.getHttpServer())
+      .post('/api/ask')
+      .send({ question: 'Explain ingest' })
+      .expect(200);
+
+    expect(response.body).toEqual({
+      status: 200,
+      message: 'Answer created',
+      data: { answer: 'Saved answer.', sources: rows },
+    });
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(generate).not.toHaveBeenCalled();
+    expect(executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('looks for a saved question closer than the limit', async () => {
+    await request(app.getHttpServer())
+      .post('/api/ask')
+      .send({ question: 'What is ingest?' })
+      .expect(200);
+
+    const [strings, ...values] = queryRaw.mock.calls[0];
+    expect(strings.join('?')).toContain('FROM cached_answers');
+    // vector, limit, vector
+    expect(values).toEqual(['[0.1,0.2]', 0.1, '[0.1,0.2]']);
+  });
+
   it.each([
     ['is farther than the limit', 0.8],
     ['is just above the limit', 0.51],
   ])(
     "says I don't know without calling the model when the closest chunk %s",
     async (_name, distance) => {
-      queryRaw.mockResolvedValue(rows.map((row) => ({ ...row, distance })));
+      chunkRows = rows.map((row) => ({ ...row, distance }));
 
       const response = await request(app.getHttpServer())
         .post('/api/ask')
@@ -72,11 +139,12 @@ describe('Ask (e2e)', () => {
         sources: [],
       });
       expect(generate).not.toHaveBeenCalled();
+      expect(executeRaw).not.toHaveBeenCalled();
     },
   );
 
   it('still calls the model when the closest chunk is exactly at the limit', async () => {
-    queryRaw.mockResolvedValue(rows.map((row) => ({ ...row, distance: 0.5 })));
+    chunkRows = rows.map((row) => ({ ...row, distance: 0.5 }));
 
     await request(app.getHttpServer())
       .post('/api/ask')
@@ -87,7 +155,7 @@ describe('Ask (e2e)', () => {
   });
 
   it("says I don't know without calling the model when there are no chunks", async () => {
-    queryRaw.mockResolvedValue([]);
+    chunkRows = [];
 
     const response = await request(app.getHttpServer())
       .post('/api/ask')

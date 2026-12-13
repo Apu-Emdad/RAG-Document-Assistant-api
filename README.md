@@ -42,9 +42,10 @@ flowchart TD
 
 **3. Generate** runs only for `POST /ask`:
 
+- The API first looks for a saved question that is closer than `CACHE_MAX_DISTANCE`. If it finds one, it returns the saved answer at once, even when the words are different.
 - If the closest chunk is farther than `MAX_DISTANCE`, the API answers "I don't know" at once and does not call `llama3.2`.
 - Otherwise, the question and the 4 chunks go to `llama3.2`, with this instruction: "Answer only from the context. If it's not there, say you don't know."
-- The API returns the answer and the chunks it used.
+- The API saves the new answer, and returns it with the chunks it used.
 
 `POST /search` stops after step 2. It is useful for checking which chunks a question finds, without waiting for `llama3.2`.
 
@@ -129,7 +130,7 @@ yarn migrate:dev
 yarn ingest
 ```
 
-Run it again after you add, change or delete a file in `data/`. It replaces all saved chunks.
+Run it again after you add, change or delete a file in `data/`. It replaces all saved chunks and deletes all saved answers.
 
 **8. Start the API**
 

@@ -19,7 +19,14 @@ export class SearchService {
 
   async search({ question }: SearchDto): Promise<Result> {
     const embedding = await this.ollama.embed(question);
+    return this.searchByEmbedding(question, embedding);
+  }
 
+  // Takes the embedding of the question, so a caller that already has it does not make it again.
+  async searchByEmbedding(
+    question: string,
+    embedding: number[],
+  ): Promise<Result> {
     /**
      * Mixes two searches into one top list (RRF, reciprocal rank fusion).
      * - meaning: <=> measures how far apart two embeddings are. Smaller means closer.

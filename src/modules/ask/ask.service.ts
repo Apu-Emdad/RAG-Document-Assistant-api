@@ -4,6 +4,7 @@ import type { Result } from '../../common/interfaces/result.interface.js';
 import type { Env } from '../../config/env.js';
 import { OllamaService } from '../../infra/ollama/ollama.service.js';
 import { SearchService } from '../search/search.service.js';
+import { AnswerCacheService } from './answer-cache.service.js';
 import { AskDto } from './ask.dto.js';
 
 const INSTRUCTION =
@@ -15,11 +16,23 @@ export class AskService {
   constructor(
     private readonly searchService: SearchService,
     private readonly ollama: OllamaService,
+    private readonly cache: AnswerCacheService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
   async ask({ question }: AskDto): Promise<Result> {
-    const { data } = await this.searchService.search({ question });
+    // Made once, and used by the cache and by the search.
+    const embedding = await this.ollama.embed(question);
+
+    const saved = await this.cache.find(embedding);
+    if (saved) {
+      return { status: HttpStatus.OK, message: 'Answer created', data: saved };
+    }
+
+    const { data } = await this.searchService.searchByEmbedding(
+      question,
+      embedding,
+    );
     const sources: { content: string; source: string }[] = data.chunks;
 
     // No chunk is close to the question, so llama3.2 would only guess. Skip it.
@@ -37,6 +50,8 @@ export class AskService {
     const answer = await this.ollama.generate(
       `${INSTRUCTION}\n\nContext:\n${context}\n\nQuestion: ${question}`,
     );
+
+    await this.cache.save(embedding, { answer, sources });
 
     return {
       status: HttpStatus.OK,

@@ -21,3 +21,14 @@ model Chunk {
   @@index([embedding], map: "chunks_embedding_hnsw_idx")
   @@map("chunks")
 }
+
+// Saved answers. The embedding is the one of the question, with 768 numbers. Read and written with raw SQL only.
+model CachedAnswer {
+  id         BigInt                     @id @default(autoincrement())
+  embedding  Unsupported("vector(768)")
+  answer     String
+  sources    Json
+  lastUsedAt DateTime                   @default(now()) @map("last_used_at")
+
+  @@map("cached_answers")
+}

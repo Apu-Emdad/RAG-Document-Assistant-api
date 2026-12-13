@@ -36,7 +36,7 @@ Postgres compares the question's embedding with every saved chunk, using the pgv
 
 ### Question step 3: Write the answer
 
-First, the API checks how far the closest chunk is from the question. If it is farther than `MAX_DISTANCE`, the API answers "I don't know" at once and does not call `llama3.2`. Otherwise, the question and the 4 chunks are sent to the `llama3.2` model in Ollama. The model is told: "Answer only from the context. If it's not there, say you don't know."
+First, the API looks for a saved question with a similar meaning. If it finds one, it returns the saved answer at once. Then it checks how far the closest chunk is from the question. If it is farther than `MAX_DISTANCE`, the API answers "I don't know" at once and does not call `llama3.2`. Otherwise, the question and the 4 chunks are sent to the `llama3.2` model in Ollama. The model is told: "Answer only from the context. If it's not there, say you don't know."
 
 ### Question step 4: Return the response
 
