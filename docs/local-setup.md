@@ -36,14 +36,15 @@ docker compose stop
 
 The API checks `.env` on startup and exits with a list of the missing or invalid values.
 
-| Variable       | What it is                                                                              | Default                  |
-| -------------- | --------------------------------------------------------------------------------------- | ------------------------ |
-| `NODE_ENV`     | `development`, `test` or `production`                                                   | `development`            |
-| `PORT`         | Port of the API                                                                         | `5000`                   |
-| `DATABASE_URL` | Postgres connection. Required                                                           | None                     |
-| `WEB_ORIGIN`   | The only website allowed to call the API                                                | `http://localhost:5001`  |
-| `OLLAMA_URL`   | Address of Ollama                                                                       | `http://localhost:11434` |
-| `MAX_DISTANCE` | `/ask` says "I don't know" if the closest chunk is farther than this (0 to 2). Required | None                     |
+| Variable             | What it is                                                                               | Default                  |
+| -------------------- | ---------------------------------------------------------------------------------------- | ------------------------ |
+| `NODE_ENV`           | `development`, `test` or `production`                                                    | `development`            |
+| `PORT`               | Port of the API                                                                          | `5000`                   |
+| `DATABASE_URL`       | Postgres connection. Required                                                            | None                     |
+| `WEB_ORIGIN`         | The only website allowed to call the API                                                 | `http://localhost:5001`  |
+| `OLLAMA_URL`         | Address of Ollama                                                                        | `http://localhost:11434` |
+| `MAX_DISTANCE`       | `/ask` says "I don't know" if the closest chunk is farther than this (0 to 2). Required  | None                     |
+| `CACHE_MAX_DISTANCE` | `/ask` returns a saved answer if a saved question is closer than this (0 to 2). Required | None                     |
 
 If you change `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_PORT`, update `DATABASE_URL` to match.
 
@@ -55,7 +56,7 @@ Add, change or delete `.md` and `.txt` files in `data/`, then run:
 yarn ingest
 ```
 
-Ingest deletes all saved chunks and saves them again. Run it again too if you change the chunk size or the embedding model.
+Ingest deletes all saved chunks and saved answers, and saves the chunks again. Run it again too if you change the chunk size or the embedding model.
 
 ## Saved data
 

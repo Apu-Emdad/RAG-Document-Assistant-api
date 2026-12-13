@@ -34,6 +34,12 @@ export class Env {
   @Min(0)
   @Max(2)
   MAX_DISTANCE: number;
+
+  // /ask returns a saved answer when a saved question is closer than this (cosine distance, 0 to 2)
+  @IsNumber()
+  @Min(0)
+  @Max(2)
+  CACHE_MAX_DISTANCE: number;
 }
 
 // Used by ConfigModule: throws on startup when a variable is missing or invalid.

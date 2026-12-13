@@ -3,6 +3,7 @@ import { validateEnv } from './env.js';
 const validEnv = {
   DATABASE_URL: 'postgresql://starter:starter@localhost:5434/starter_db',
   MAX_DISTANCE: '0.5',
+  CACHE_MAX_DISTANCE: '0.1',
 };
 
 describe('validateEnv', () => {
@@ -14,6 +15,7 @@ describe('validateEnv', () => {
       WEB_ORIGIN: 'http://localhost:5001',
       OLLAMA_URL: 'http://localhost:11434',
       MAX_DISTANCE: 0.5,
+      CACHE_MAX_DISTANCE: 0.1,
     });
   });
 
@@ -30,9 +32,27 @@ describe('validateEnv', () => {
   });
 
   it('throws when MAX_DISTANCE is missing', () => {
-    expect(() => validateEnv({ DATABASE_URL: validEnv.DATABASE_URL })).toThrow(
-      /MAX_DISTANCE/,
-    );
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: validEnv.DATABASE_URL,
+        CACHE_MAX_DISTANCE: '0.1',
+      }),
+    ).toThrow(/- MAX_DISTANCE:/);
+  });
+
+  it.each(['abc', '-1', '3'])('rejects CACHE_MAX_DISTANCE %s', (value) => {
+    expect(() =>
+      validateEnv({ ...validEnv, CACHE_MAX_DISTANCE: value }),
+    ).toThrow(/CACHE_MAX_DISTANCE/);
+  });
+
+  it('throws when CACHE_MAX_DISTANCE is missing', () => {
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: validEnv.DATABASE_URL,
+        MAX_DISTANCE: '0.5',
+      }),
+    ).toThrow(/CACHE_MAX_DISTANCE/);
   });
 
   it('throws when DATABASE_URL is missing', () => {
