@@ -42,7 +42,8 @@ flowchart TD
 
 **3. Generate** runs only for `POST /ask`:
 
-- The question and the 4 chunks go to `llama3.2`, with this instruction: "Answer only from the context. If it's not there, say you don't know."
+- If the closest chunk is farther than `MAX_DISTANCE`, the API answers "I don't know" at once and does not call `llama3.2`.
+- Otherwise, the question and the 4 chunks go to `llama3.2`, with this instruction: "Answer only from the context. If it's not there, say you don't know."
 - The API returns the answer and the chunks it used.
 
 `POST /search` stops after step 2. It is useful for checking which chunks a question finds, without waiting for `llama3.2`.
@@ -164,14 +165,15 @@ Every route starts with `/api`, so a reverse proxy can send `/api` to the API an
 curl -X POST http://localhost:5000/api/search -H 'Content-Type: application/json' -d '{"question": "What is ingest?"}'
 ```
 
-The response has this shape, with 4 chunks:
+The response has this shape, with 4 chunks. `distance` is how far the closest chunk is from the question, from 0 (same meaning) up. Use it to choose `MAX_DISTANCE`.
 
 ```json
 {
   "status": 200,
   "message": "Chunks found",
   "data": {
-    "chunks": [{ "content": "The text of the chunk", "source": "glossary.md" }]
+    "chunks": [{ "content": "The text of the chunk", "source": "glossary.md" }],
+    "distance": 0.31
   }
 }
 ```
