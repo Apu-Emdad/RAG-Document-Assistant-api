@@ -12,6 +12,10 @@ The API has three endpoints: `GET /health`, `POST /search`, and `POST /ask`.
 
 `POST /search` finds the chunks closest in meaning to a question, and the chunks that contain its words, and it does not use `llama3.2`. Send a JSON body with one field, for example `{ "question": "What is ingest?" }`. It returns the 4 closest chunks, each with its text and source file name.
 
+## Documents
+
+`POST /documents` uploads one file as form data, in the field `file`. It must be `.md`, `.txt` or `.pdf`, and up to 5 MB. The API cuts it into chunks and saves them. If a file with the same name was uploaded before, its old chunks are replaced. `GET /documents` lists the files with their chunk counts. `DELETE /documents/{name}` deletes a file and its chunks. Each of these also deletes all saved answers, because they may be out of date.
+
 ## POST /ask
 
 `POST /ask` answers a question from your documents. Send a JSON body with one field, for example `{ "question": "What is ingest?" }`. It returns the answer written by `llama3.2`, plus the source chunks used to write it.
@@ -50,4 +54,4 @@ The database has one table for documents, named `chunks`. It has four columns: `
 
 ## Supported files
 
-Ingest reads only `.md` and `.txt` files in the `data` folder. PDF, Word, and image files are not supported, because they would need extra code to pull out the text.
+Ingest reads `.md`, `.txt` and `.pdf` files in the `data` folder, and the upload route takes the same three types. Word and image files are not supported. A PDF that is only scanned pages has no text to read, so it can't be used.

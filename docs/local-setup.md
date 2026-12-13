@@ -50,13 +50,13 @@ If you change `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_P
 
 ## Changing the documents
 
-Add, change or delete `.md` and `.txt` files in `data/`, then run:
+Add, change or delete `.md`, `.txt` and `.pdf` files in `data/`, then run:
 
 ```bash
 yarn ingest
 ```
 
-Ingest deletes all saved chunks and saved answers, and saves the chunks again. Run it again too if you change the chunk size or the embedding model.
+Ingest deletes all saved chunks and saved answers, and saves the chunks again. Files added with `POST /api/documents` are deleted too, unless they are also in `data/`. Run it again too if you change the chunk size or the embedding model.
 
 ## Saved data
 
