@@ -8,6 +8,9 @@ const DATA_DIR = join(process.cwd(), 'data');
 const SUPPORTED_EXTENSIONS = ['.md', '.txt'];
 const CHUNK_SIZE = 500;
 const CHUNK_OVERLAP = 50;
+const HEADING = /^#{1,6}\s/;
+// A place right after a sentence end or a new line. A number before the dot is a list number, not a sentence end.
+const SENTENCE_END = /(?<=[^\d][.!?]\s+|\n)(?=\S)/;
 
 interface NewChunk {
   content: string;
@@ -61,15 +64,115 @@ export class IngestService {
   }
 
   /**
-   * Splits text into pieces of about CHUNK_SIZE characters.
-   * Each piece repeats the end of the one before it, so an idea cut at the
-   * edge of a chunk can still be found in the next one.
+   * Splits text into chunks of at most `size` characters.
+   * Each section (a heading and the text under it) is one chunk. A section
+   * that is too long is split again at sentence ends.
    */
   private chunkText(
     text: string,
     size = CHUNK_SIZE,
     overlap = CHUNK_OVERLAP,
   ): string[] {
+    return this.splitSections(text).flatMap((section) =>
+      section.length <= size
+        ? [section]
+        : this.chunkSentences(section, size, overlap),
+    );
+  }
+
+  /**
+   * Cuts text before each markdown heading.
+   * A heading with no text under it stays with the next section, and lines
+   * inside a code block are never headings.
+   */
+  private splitSections(text: string): string[] {
+    const sections: string[] = [];
+    let lines: string[] = [];
+    let hasBody = false;
+    let inCode = false;
+
+    const flush = () => {
+      const section = lines.join('\n').trim();
+      if (section) sections.push(section);
+      lines = [];
+      hasBody = false;
+    };
+
+    for (const line of text.split('\n')) {
+      const isFence = line.trimStart().startsWith('```');
+      if (isFence) inCode = !inCode;
+      const isHeading = !inCode && !isFence && HEADING.test(line);
+
+      if (isHeading && hasBody) flush();
+      lines.push(line);
+      if (!isHeading && line.trim()) hasBody = true;
+    }
+    flush();
+
+    return sections;
+  }
+
+  /**
+   * Packs whole sentences into chunks of at most `size` characters.
+   * A chunk starts with the last sentences of the one before it, as long as
+   * they fit in `overlap` characters.
+   */
+  private chunkSentences(
+    text: string,
+    size: number,
+    overlap: number,
+  ): string[] {
+    const chunks: string[] = [];
+    let current: string[] = [];
+    let length = 0;
+
+    const flush = () => {
+      const chunk = current.join('').trim();
+      if (chunk) chunks.push(chunk);
+    };
+
+    for (const sentence of text.split(SENTENCE_END)) {
+      if (sentence.length > size) {
+        // No sentence end inside the size, so cut at words instead.
+        flush();
+        chunks.push(...this.chunkWords(sentence, size, overlap));
+        current = [];
+        length = 0;
+        continue;
+      }
+
+      if (length + sentence.length > size && current.length) {
+        flush();
+
+        let start = current.length;
+        let keptLength = 0;
+        while (start > 0 && keptLength + current[start - 1].length <= overlap) {
+          start--;
+          keptLength += current[start].length;
+        }
+        current = current.slice(start);
+        length = keptLength;
+
+        if (length + sentence.length > size) {
+          current = [];
+          length = 0;
+        }
+      }
+
+      current.push(sentence);
+      length += sentence.length;
+    }
+    flush();
+
+    return chunks;
+  }
+
+  /**
+   * Splits text into pieces of about `size` characters, at words.
+   * Each piece repeats the end of the one before it, so an idea cut at the
+   * edge of a chunk can still be found in the next one.
+   */
+  private chunkWords(text: string, size: number, overlap: number): string[] {
     const content = text.trim();
     const chunks: string[] = [];
     let start = 0;

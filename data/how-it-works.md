@@ -12,7 +12,7 @@ The ingest script reads every `.md` and `.txt` file in the `data` folder. It ign
 
 ### Ingest step 2: Split the text into chunks
 
-Each file is split into small pieces called chunks. A chunk is about 500 characters long. Each chunk repeats the last 50 characters of the chunk before it. The repeated part is called the overlap, and it stops an idea from being lost at the edge of a chunk.
+Each file is split into small pieces called chunks. First, the file is cut at its headings, so a heading and the text under it make one chunk. A section longer than 500 characters is cut again at sentence ends. A chunk repeats the last sentence of the chunk before it, if that sentence is up to 50 characters. The repeated part is called the overlap, and it stops an idea from being lost at the edge of a chunk.
 
 ### Ingest step 3: Create embeddings
 

@@ -46,11 +46,11 @@ Ingest is the step that prepares your documents so the app can search them. It r
 
 ## What is a chunk?
 
-A chunk is a small piece of a document. In this project, a chunk is about 500 characters long. Documents are split into chunks so the app can find and send only the parts that matter.
+A chunk is a small piece of a document. In this project, a chunk is a heading and the text under it. A section longer than 500 characters is split into more chunks at sentence ends. Documents are split into chunks so the app can find and send only the parts that matter.
 
 ## What is overlap?
 
-Overlap is the text that two chunks next to each other share. In this project, it is 50 characters. It stops an idea from being lost when a chunk ends in the middle of it.
+Overlap is the text that two chunks next to each other share. In this project, a chunk repeats the last sentence of the chunk before it, if that sentence is up to 50 characters. It stops an idea from being lost at the edge of a chunk.
 
 ## What is top-k?
 

@@ -31,7 +31,7 @@ flowchart TD
 **1. Ingest** runs once, and again when your documents change:
 
 - Reads every `.md` and `.txt` file in `data/`.
-- Splits each file into chunks of about 500 characters, with 50 characters of overlap.
+- Splits each file at its headings. A section longer than 500 characters is split again at sentence ends. A chunk repeats the last sentence of the one before it, if that sentence is up to 50 characters.
 - `nomic-embed-text` turns each chunk into an embedding: a list of 768 numbers that represents its meaning.
 - Saves each chunk and its embedding in Postgres, using pgvector.
 
