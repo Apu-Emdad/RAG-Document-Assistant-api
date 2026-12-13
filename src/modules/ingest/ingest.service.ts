@@ -1,11 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { extractText, getDocumentProxy } from 'unpdf';
 import { OllamaService } from '../../infra/ollama/ollama.service.js';
 import { PrismaService } from '../../infra/prisma/prisma.service.js';
 
 const DATA_DIR = join(process.cwd(), 'data');
-const SUPPORTED_EXTENSIONS = ['.md', '.txt'];
+export const SUPPORTED_EXTENSIONS = ['.md', '.txt', '.pdf'];
 const CHUNK_SIZE = 500;
 const CHUNK_OVERLAP = 50;
 const HEADING = /^#{1,6}\s/;
@@ -37,13 +38,13 @@ export class IngestService {
 
     const chunks: NewChunk[] = [];
     for (const source of files) {
-      const text = await readFile(join(dataDir, source), 'utf8');
-      const contents = this.chunkText(text);
-      for (const content of contents) {
-        const embedding = await this.ollama.embed(content);
-        chunks.push({ content, source, embedding });
-      }
-      this.logger.log(`${source}: ${contents.length} chunks`);
+      const text = await this.readText(
+        source,
+        await readFile(join(dataDir, source)),
+      );
+      const fileChunks = await this.embedText(source, text);
+      chunks.push(...fileChunks);
+      this.logger.log(`${source}: ${fileChunks.length} chunks`);
     }
 
     if (!chunks.length) throw new Error(`No text found in ${dataDir}`);
@@ -53,21 +54,63 @@ export class IngestService {
       this.prisma.$executeRaw`DELETE FROM chunks`,
       // Saved answers were written from the old chunks.
       this.prisma.$executeRaw`DELETE FROM cached_answers`,
-      ...chunks.map(
-        ({ content, source, embedding }) =>
-          this.prisma.$executeRaw`
-            INSERT INTO chunks (content, source, embedding, content_tsv)
-            VALUES (
-              ${content},
-              ${source},
-              ${JSON.stringify(embedding)}::vector,
-              to_tsvector('english', ${content})
-            )
-          `,
-      ),
+      ...chunks.map((chunk) => this.insertChunk(chunk)),
     ]);
 
     return chunks.length;
+  }
+
+  /**
+   * Saves one file. Its old chunks are replaced, the other files are not touched.
+   * Returns how many chunks were saved.
+   */
+  async ingestFile(source: string, content: Buffer): Promise<number> {
+    const text = await this.readText(source, content);
+    const chunks = await this.embedText(source, text);
+    if (!chunks.length) throw new BadRequestException('File has no text');
+
+    await this.prisma.$transaction([
+      this.prisma.$executeRaw`DELETE FROM chunks WHERE source = ${source}`,
+      this.prisma.$executeRaw`DELETE FROM cached_answers`,
+      ...chunks.map((chunk) => this.insertChunk(chunk)),
+    ]);
+
+    return chunks.length;
+  }
+
+  // Reads the text of a file. A PDF needs a PDF reader, the other types are plain text.
+  private async readText(source: string, content: Buffer): Promise<string> {
+    if (extname(source).toLowerCase() !== '.pdf')
+      return content.toString('utf8');
+
+    try {
+      const pdf = await getDocumentProxy(new Uint8Array(content));
+      const { text } = await extractText(pdf, { mergePages: true });
+      return text;
+    } catch {
+      throw new BadRequestException('PDF file could not be read');
+    }
+  }
+
+  private async embedText(source: string, text: string): Promise<NewChunk[]> {
+    const chunks: NewChunk[] = [];
+    for (const content of this.chunkText(text)) {
+      const embedding = await this.ollama.embed(content);
+      chunks.push({ content, source, embedding });
+    }
+    return chunks;
+  }
+
+  private insertChunk({ content, source, embedding }: NewChunk) {
+    return this.prisma.$executeRaw`
+      INSERT INTO chunks (content, source, embedding, content_tsv)
+      VALUES (
+        ${content},
+        ${source},
+        ${JSON.stringify(embedding)}::vector,
+        to_tsvector('english', ${content})
+      )
+    `;
   }
 
   /**

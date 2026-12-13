@@ -61,6 +61,31 @@ describe('IngestService', () => {
     ]);
   });
 
+  it('replaces only the chunks of the saved file, and clears saved answers', async () => {
+    await expect(
+      service.ingestFile('a.md', Buffer.from('new text')),
+    ).resolves.toBe(1);
+
+    const [deleteChunks, deleteAnswers, insert] = transaction.mock.calls[0][0];
+    expect(deleteChunks.sql).toContain('DELETE FROM chunks WHERE source =');
+    expect(deleteChunks.values).toEqual(['a.md']);
+    expect(deleteAnswers.sql).toContain('DELETE FROM cached_answers');
+    expect(insert.values[1]).toBe('a.md');
+  });
+
+  it('does not touch the database when a saved file has no text', async () => {
+    await expect(
+      service.ingestFile('a.md', Buffer.from('   ')),
+    ).rejects.toThrow('File has no text');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a PDF that cannot be read', async () => {
+    await expect(
+      service.ingestFile('a.pdf', Buffer.from('not a pdf')),
+    ).rejects.toThrow('PDF file could not be read');
+  });
+
   it('ignores other file types', async () => {
     await writeFile(join(dataDir, 'a.md'), 'keep');
     await writeFile(join(dataDir, 'image.png'), 'skip');

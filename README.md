@@ -49,7 +49,7 @@ flowchart LR
 
 **Ingest** runs once, and again when your documents change:
 
-- i.1 Reads every `.md` and `.txt` file in `data/`, and splits each file into chunks:
+- i.1 Reads every `.md`, `.txt` and `.pdf` file in `data/`, and splits each file into chunks:
   - It cuts at the headings first.
   - A section longer than 500 characters is split again at sentence ends.
   - A chunk repeats the last sentence of the one before it, if that sentence is up to 50 characters.
@@ -200,11 +200,14 @@ More detail is in [docs/local-setup.md](docs/local-setup.md).
 
 Every route starts with `/api`, so a reverse proxy can send `/api` to the API and everything else to the web app.
 
-| Endpoint           | What it does                               |
-| ------------------ | ------------------------------------------ |
-| `GET /api/health`  | Checks that the API is running             |
-| `POST /api/search` | Returns the 4 chunks closest to a question |
-| `POST /api/ask`    | Returns an answer and its source chunks    |
+| Endpoint                       | What it does                                                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`              | Checks that the API is running                                                                                                   |
+| `POST /api/search`             | Returns the 4 chunks closest to a question                                                                                       |
+| `POST /api/ask`                | Returns an answer and its source chunks                                                                                          |
+| `POST /api/documents`          | Uploads a `.md`, `.txt` or `.pdf` file (up to 5 MB) and saves its chunks. Uploading the same file name again replaces its chunks |
+| `GET /api/documents`           | Lists the uploaded and ingested files, with their chunk counts                                                                   |
+| `DELETE /api/documents/{name}` | Deletes a file and its chunks                                                                                                    |
 
 ### Example: search
 
@@ -274,6 +277,7 @@ src/
     ingest/     splits documents and saves the chunks
     search/     POST /api/search
     ask/        POST /api/ask
+    documents/  /api/documents (upload, list, delete)
   swagger/      Swagger UI changes
   ingest.ts     the ingest script
 test/           end-to-end tests

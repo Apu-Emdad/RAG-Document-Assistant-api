@@ -9,6 +9,7 @@ import { HealthController } from './health/health.controller.js';
 import { OllamaModule } from './infra/ollama/ollama.module.js';
 import { PrismaModule } from './infra/prisma/prisma.module.js';
 import { AskModule } from './modules/ask/ask.module.js';
+import { DocumentsModule } from './modules/documents/documents.module.js';
 import { IngestModule } from './modules/ingest/ingest.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 
@@ -25,6 +26,7 @@ import { SearchModule } from './modules/search/search.module.js';
     IngestModule,
     SearchModule,
     AskModule,
+    DocumentsModule,
   ],
   controllers: [HealthController],
   providers: [
