@@ -32,3 +32,24 @@ model CachedAnswer {
 
   @@map("cached_answers")
 }
+
+enum DocumentStatus {
+  WAITING
+  PROCESSING
+  READY
+  FAILED
+}
+
+// An uploaded file. The API saves it as WAITING, the worker ingests it. content is the file itself, so the API and the worker need no shared folder.
+model Document {
+  id        Int            @id @default(autoincrement())
+  name      String         @unique
+  content   Bytes
+  status    DocumentStatus @default(WAITING)
+  error     String?
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @default(now()) @updatedAt @map("updated_at")
+
+  @@index([status, createdAt])
+  @@map("documents")
+}

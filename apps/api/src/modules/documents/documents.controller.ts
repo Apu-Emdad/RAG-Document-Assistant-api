@@ -2,18 +2,20 @@ import {
   Controller,
   Delete,
   Get,
+  MessageEvent,
   Param,
   Post,
   Res,
-  UploadedFile,
+  Sse,
+  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import type { Observable } from 'rxjs';
+import { MAX_FILE_SIZE, MAX_FILES } from '@app/common/constants/documents.js';
 import { DocumentsService } from './documents.service.js';
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 @ApiTags('Documents')
 @Controller('documents')
@@ -25,17 +27,24 @@ export class DocumentsController {
   @ApiBody({
     schema: {
       type: 'object',
-      properties: { file: { type: 'string', format: 'binary' } },
+      properties: {
+        files: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+        },
+      },
     },
   })
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_FILE_SIZE } }),
+    FilesInterceptor('files', MAX_FILES, {
+      limits: { fileSize: MAX_FILE_SIZE },
+    }),
   )
   async upload(
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedFiles() files: Express.Multer.File[] | undefined,
     @Res() res: Response,
   ) {
-    const result = await this.documentsService.upload(file);
+    const result = await this.documentsService.upload(files);
     res.status(result.status).json(result);
   }
 
@@ -43,6 +52,12 @@ export class DocumentsController {
   async list(@Res() res: Response) {
     const result = await this.documentsService.list();
     res.status(result.status).json(result);
+  }
+
+  /** Server-sent events, so this route sends events and not the Result shape. */
+  @Sse('events')
+  events(): Observable<MessageEvent> {
+    return this.documentsService.events();
   }
 
   @Delete(':name')
