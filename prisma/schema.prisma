@@ -18,5 +18,6 @@ model Chunk {
   contentTsv Unsupported("tsvector")?   @map("content_tsv")
 
   @@index([contentTsv], type: Gin)
+  @@index([embedding], map: "chunks_embedding_hnsw_idx")
   @@map("chunks")
 }
