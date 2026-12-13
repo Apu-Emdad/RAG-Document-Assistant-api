@@ -12,41 +12,31 @@ Each arrow in the diagram has a step number. The steps below use the same number
 
 ```mermaid
 flowchart LR
-  subgraph Client["You"]
-    U[Your question]
-  end
-
-  subgraph App["The app"]
-    ING["yarn ingest"]
-    API[API]
-  end
-
+  U["You"]
   F["Files in data/"]
+  ING["yarn ingest"]
+  API["API"]
 
   subgraph Ollama["Ollama"]
-    EMB[nomic-embed-text]
-    LLM[llama3.2]
+    EMB["nomic-embed-text"]
+    LLM["llama3.2"]
   end
 
   subgraph Storage["Postgres with pgvector"]
-    DB[("chunks")]
     CA[("cached_answers")]
+    DB[("chunks")]
   end
+
+  U <-->|"1. POST /api/ask<br/>3.a saved answer<br/>5.a I don't know<br/>8. answer + sources"| API
+  API -->|"2. embed the question"| EMB
+  API <-->|"3. look for a saved question<br/>7. save the answer"| CA
+  API -->|"4. find the 4 closest chunks"| DB
+  API -->|"6. question + 4 chunks"| LLM
 
   F -. "i.1 read and cut" .-> ING
   ING -. "i.2 embed each chunk" .-> EMB
   ING -. "i.3 save chunks" .-> DB
   ING -. "i.4 delete saved answers" .-> CA
-
-  U -- "1. POST /api/ask" --> API
-  API -- "2. embed the question" --> EMB
-  API -- "3. look for a saved question" --> CA
-  API -- "3.a saved answer" --> U
-  API -- "4. find the 4 closest chunks" --> DB
-  API -- "5.a I don't know" --> U
-  API -- "6. question + 4 chunks" --> LLM
-  API -- "7. save the answer" --> CA
-  API -- "8. answer + sources" --> U
 ```
 
 **Ingest** runs once, and again when your documents change:
