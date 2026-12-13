@@ -6,6 +6,14 @@ A small API that answers questions about your own documents. Everything runs on 
 
 It uses RAG (Retrieval-Augmented Generation): the app first finds the parts of your documents that match the question, then an AI model writes an answer using only those parts.
 
+## The main parts
+
+- **Ollama:** a program that runs AI models on your own computer. The API talks to it.
+- **`nomic-embed-text`:** a model that turns a text into an embedding: a list of 768 numbers that represents its meaning. Texts with a similar meaning get similar numbers.
+- **`llama3.2`:** a model that writes the answer. It reads the question and the chunks that the search found.
+- **pgvector:** an add-on for Postgres. It saves embeddings and finds the ones closest to the embedding of a question.
+- **Chunk:** a small piece of a document. The app searches chunks, not whole files.
+
 ## How it works
 
 Each arrow in the diagram has a step number. The steps below use the same numbers. Steps that start with `i` are for ingest.
