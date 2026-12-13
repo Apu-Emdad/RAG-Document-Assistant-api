@@ -18,6 +18,12 @@
     "skipLibCheck": true,
     "strict": true,
     "strictPropertyInitialization": false,
-    "types": ["vitest/globals", "node", "multer"]
+    "types": ["vitest/globals", "node", "multer"],
+    "paths": {
+      "@app/common": ["./libs/common"],
+      "@app/common/*": ["./libs/common/*"],
+      "@app/infra": ["./libs/infra"],
+      "@app/infra/*": ["./libs/infra/*"]
+    }
   }
 }
