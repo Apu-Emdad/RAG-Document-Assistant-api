@@ -26,11 +26,11 @@ The Swagger page at `/docs` lists every endpoint, and you can try them from the 
 
 ## Chunk size setting
 
-The chunk size is 500 characters. A smaller chunk size makes each chunk more focused, but it can cut an idea in half. A larger chunk size keeps more context, but search becomes less exact. After changing it, run ingest again.
+The chunk size is 500 characters. Each file is cut at its headings first, and the chunk size only applies to a section longer than that: it is split at sentence ends into chunks of at most 500 characters. A smaller chunk size makes each chunk more focused, but it can cut an idea in half. A larger chunk size keeps more context, but search becomes less exact. After changing it, run ingest again.
 
 ## Chunk overlap setting
 
-The chunk overlap is 50 characters. Each chunk repeats the last 50 characters of the chunk before it, so an idea at the edge of a chunk is not lost.
+The chunk overlap is 50 characters. When a long section is split, a chunk repeats the last sentence of the chunk before it, if that sentence is up to 50 characters, so an idea at the edge of a chunk is not lost.
 
 ## Top-k setting
 

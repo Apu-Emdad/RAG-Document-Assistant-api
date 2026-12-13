@@ -113,4 +113,58 @@ describe('chunkText', () => {
     expect(chunks.length).toBeGreaterThan(1);
     expect(chunks.at(-1)!.endsWith('a')).toBe(true);
   });
+
+  it('cuts at headings', () => {
+    const chunks = chunkText('# A\nText a.\n\n## B\nText b.\n\n## C\nText c.');
+    expect(chunks).toEqual(['# A\nText a.', '## B\nText b.', '## C\nText c.']);
+  });
+
+  it('keeps a heading with no text under it with the next section', () => {
+    const chunks = chunkText('# Title\n\n## Question\nAnswer.');
+    expect(chunks).toEqual(['# Title\n\n## Question\nAnswer.']);
+  });
+
+  it('does not treat a line in a code block as a heading', () => {
+    const text = '# A\n```bash\n# a comment\nyarn dev\n```\n\n# B\nText.';
+    expect(chunkText(text)).toEqual([
+      '# A\n```bash\n# a comment\nyarn dev\n```',
+      '# B\nText.',
+    ]);
+  });
+
+  it('cuts a long section at sentence ends', () => {
+    const chunks = chunkText(
+      '## Title\n' + 'One two three. '.repeat(10),
+      60,
+      0,
+    );
+    expect(chunks.length).toBeGreaterThan(1);
+    chunks.forEach((chunk) => {
+      expect(chunk.length).toBeLessThanOrEqual(60);
+      expect(chunk.endsWith('.')).toBe(true);
+    });
+    chunks
+      .slice(1)
+      .forEach((chunk) => expect(chunk.startsWith('One')).toBe(true));
+  });
+
+  it('repeats the last sentence when it fits in the overlap', () => {
+    expect(chunkText('Aaa. Bbb. Ccc. Ddd.', 10, 5)).toEqual([
+      'Aaa. Bbb.',
+      'Bbb. Ccc.',
+      'Ccc. Ddd.',
+    ]);
+  });
+
+  it('does not repeat a sentence that is longer than the overlap', () => {
+    expect(chunkText('Aaaaaa. Bbbbbb. Cccccc.', 16, 5)).toEqual([
+      'Aaaaaa. Bbbbbb.',
+      'Cccccc.',
+    ]);
+  });
+
+  it('does not cut after a list number', () => {
+    const chunks = chunkText('1. Install it.\n2. Run it.\n3. Open it.', 20, 0);
+    chunks.forEach((chunk) => expect(chunk).toMatch(/^\d\. .+\.$/));
+  });
 });
