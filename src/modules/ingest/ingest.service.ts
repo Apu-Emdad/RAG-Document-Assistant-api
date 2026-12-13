@@ -54,8 +54,13 @@ export class IngestService {
       ...chunks.map(
         ({ content, source, embedding }) =>
           this.prisma.$executeRaw`
-            INSERT INTO chunks (content, source, embedding)
-            VALUES (${content}, ${source}, ${JSON.stringify(embedding)}::vector)
+            INSERT INTO chunks (content, source, embedding, content_tsv)
+            VALUES (
+              ${content},
+              ${source},
+              ${JSON.stringify(embedding)}::vector,
+              to_tsvector('english', ${content})
+            )
           `,
       ),
     ]);

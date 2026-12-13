@@ -32,7 +32,7 @@ The question is sent to `nomic-embed-text`, the same model used during ingest. T
 
 ### Question step 2: Find similar chunks
 
-Postgres compares the question's embedding with every saved chunk, using the pgvector `<=>` operator. It returns the 4 closest chunks. A smaller distance means the meanings are closer. This is why a question can find a chunk even when they use different words.
+Postgres compares the question's embedding with every saved chunk, using the pgvector `<=>` operator. A smaller distance means the meanings are closer. This is why a question can find a chunk even when they use different words. Postgres also looks for the chunks that contain the words of the question, such as a name or a file name. It mixes the two lists and returns the best 4 chunks. A chunk found by both lists moves up.
 
 ### Question step 3: Write the answer
 

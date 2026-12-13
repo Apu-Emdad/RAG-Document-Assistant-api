@@ -10,7 +10,7 @@ The API has three endpoints: `GET /health`, `POST /search`, and `POST /ask`.
 
 ## POST /search
 
-`POST /search` finds the chunks closest in meaning to a question, and it does not use `llama3.2`. Send a JSON body with one field, for example `{ "question": "What is ingest?" }`. It returns the 4 closest chunks, each with its text and source file name.
+`POST /search` finds the chunks closest in meaning to a question, and the chunks that contain its words, and it does not use `llama3.2`. Send a JSON body with one field, for example `{ "question": "What is ingest?" }`. It returns the 4 closest chunks, each with its text and source file name.
 
 ## POST /ask
 

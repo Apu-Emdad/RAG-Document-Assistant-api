@@ -45,8 +45,19 @@ describe('IngestService', () => {
     const [deleteQuery, firstInsert, secondInsert] =
       transaction.mock.calls[0][0];
     expect(deleteQuery.sql).toContain('DELETE FROM chunks');
-    expect(firstInsert.values).toEqual(['first file', 'a.md', '[0.1,0.2]']);
-    expect(secondInsert.values).toEqual(['second file', 'b.txt', '[0.1,0.2]']);
+    expect(firstInsert.sql).toContain("to_tsvector('english'");
+    expect(firstInsert.values).toEqual([
+      'first file',
+      'a.md',
+      '[0.1,0.2]',
+      'first file',
+    ]);
+    expect(secondInsert.values).toEqual([
+      'second file',
+      'b.txt',
+      '[0.1,0.2]',
+      'second file',
+    ]);
   });
 
   it('ignores other file types', async () => {

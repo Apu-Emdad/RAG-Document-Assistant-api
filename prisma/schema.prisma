@@ -9,12 +9,14 @@ datasource db {
   extensions = [vector]
 }
 
-// Embedding has 768 numbers, the size nomic-embed-text returns. Read and written with raw SQL only.
+// Embedding has 768 numbers, the size nomic-embed-text returns. contentTsv holds the words of content for word search. Read and written with raw SQL only.
 model Chunk {
-  id        BigInt                     @id @default(autoincrement())
-  content   String
-  source    String
-  embedding Unsupported("vector(768)")
+  id         BigInt                     @id @default(autoincrement())
+  content    String
+  source     String
+  embedding  Unsupported("vector(768)")
+  contentTsv Unsupported("tsvector")?   @map("content_tsv")
 
+  @@index([contentTsv], type: Gin)
   @@map("chunks")
 }

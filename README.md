@@ -38,7 +38,7 @@ flowchart TD
 **2. Retrieve** runs for every question:
 
 - `nomic-embed-text` turns the question into an embedding.
-- Postgres finds the 4 chunks closest in meaning.
+- Postgres finds the chunks closest in meaning, and the chunks that contain the words of the question. It mixes both lists and keeps the best 4.
 
 **3. Generate** runs only for `POST /ask`:
 

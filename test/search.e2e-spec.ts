@@ -46,8 +46,29 @@ describe('Search (e2e)', () => {
     expect(embed).toHaveBeenCalledWith('What is ingest?');
 
     const [strings, ...values] = queryRaw.mock.calls[0];
-    expect(strings.join('?')).toContain('ORDER BY embedding <=>');
-    expect(values).toEqual(['[0.1,0.2]', 4]);
+    const sql = strings.join('?');
+    expect(sql).toContain('embedding <=>');
+    expect(sql).toContain('content_tsv @@ query');
+    // vector, 20 candidates, words query, 20 candidates, RRF_K, RRF_K, top 4
+    expect(values).toEqual([
+      '[0.1,0.2]',
+      20,
+      'What or is or ingest?',
+      20,
+      60,
+      60,
+      4,
+    ]);
+  });
+
+  it('drops a leading dash and quotes from the words query', async () => {
+    await request(app.getHttpServer())
+      .post('/api/search')
+      .send({ question: '-yarn "ingest" how-it-works.md' })
+      .expect(200);
+
+    const values = queryRaw.mock.calls[0].slice(1);
+    expect(values[2]).toBe('yarn or ingest or how-it-works.md');
   });
 
   it.each([
