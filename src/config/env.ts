@@ -1,6 +1,15 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
-import { IsIn, IsInt, IsPositive, IsUrl, validateSync } from 'class-validator';
+import {
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsPositive,
+  IsUrl,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
 
 export class Env {
   @IsIn(['development', 'test', 'production'])
@@ -19,6 +28,12 @@ export class Env {
 
   @IsUrl({ require_tld: false })
   OLLAMA_URL: string = 'http://localhost:11434';
+
+  // /ask answers "I don't know" when the closest chunk is farther than this (cosine distance, 0 to 2)
+  @IsNumber()
+  @Min(0)
+  @Max(2)
+  MAX_DISTANCE: number;
 }
 
 // Used by ConfigModule: throws on startup when a variable is missing or invalid.

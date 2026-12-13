@@ -26,11 +26,11 @@ export class SearchService {
      * - words: the chunks that contain the words of the question, best match first.
      * A chunk found by both searches gets both scores, so it moves up.
      */
-    const chunks = await this.prisma.$queryRaw<
-      { content: string; source: string }[]
+    const rows = await this.prisma.$queryRaw<
+      { content: string; source: string; distance: number }[]
     >`
       WITH meaning AS (
-        SELECT id, ROW_NUMBER() OVER (ORDER BY distance) AS place
+        SELECT id, distance, ROW_NUMBER() OVER (ORDER BY distance) AS place
         FROM (
           SELECT id, embedding <=> ${JSON.stringify(embedding)}::vector AS distance
           FROM chunks
@@ -48,7 +48,7 @@ export class SearchService {
           LIMIT ${CANDIDATES}
         ) matching
       )
-      SELECT c.content, c.source
+      SELECT c.content, c.source, (SELECT MIN(distance) FROM meaning) AS distance
       FROM chunks c
       LEFT JOIN meaning m ON m.id = c.id
       LEFT JOIN words w ON w.id = c.id
@@ -59,7 +59,15 @@ export class SearchService {
       LIMIT ${TOP_K}
     `;
 
-    return { status: HttpStatus.OK, message: 'Chunks found', data: { chunks } };
+    // Every row has the same distance: the closest chunk by meaning. It is null when there are no chunks.
+    const distance = rows[0]?.distance ?? null;
+    const chunks = rows.map(({ content, source }) => ({ content, source }));
+
+    return {
+      status: HttpStatus.OK,
+      message: 'Chunks found',
+      data: { chunks, distance },
+    };
   }
 
   /**

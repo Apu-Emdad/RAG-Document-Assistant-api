@@ -2,6 +2,7 @@ import { validateEnv } from './env.js';
 
 const validEnv = {
   DATABASE_URL: 'postgresql://starter:starter@localhost:5434/starter_db',
+  MAX_DISTANCE: '0.5',
 };
 
 describe('validateEnv', () => {
@@ -12,12 +13,25 @@ describe('validateEnv', () => {
       DATABASE_URL: validEnv.DATABASE_URL,
       WEB_ORIGIN: 'http://localhost:5001',
       OLLAMA_URL: 'http://localhost:11434',
+      MAX_DISTANCE: 0.5,
     });
   });
 
   it('rejects an invalid WEB_ORIGIN', () => {
     expect(() => validateEnv({ ...validEnv, WEB_ORIGIN: 'not a url' })).toThrow(
       /WEB_ORIGIN/,
+    );
+  });
+
+  it.each(['abc', '-1', '3'])('rejects MAX_DISTANCE %s', (value) => {
+    expect(() => validateEnv({ ...validEnv, MAX_DISTANCE: value })).toThrow(
+      /MAX_DISTANCE/,
+    );
+  });
+
+  it('throws when MAX_DISTANCE is missing', () => {
+    expect(() => validateEnv({ DATABASE_URL: validEnv.DATABASE_URL })).toThrow(
+      /MAX_DISTANCE/,
     );
   });
 

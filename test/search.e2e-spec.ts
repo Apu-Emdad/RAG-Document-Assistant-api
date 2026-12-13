@@ -8,11 +8,17 @@ import { PrismaService } from '../src/infra/prisma/prisma.service.js';
 
 describe('Search (e2e)', () => {
   let app: NestExpressApplication;
-  const rows = [
+  const chunks = [
     { content: 'Ingest prepares documents', source: 'glossary.md' },
   ];
   const embed = vi.fn().mockResolvedValue([0.1, 0.2]);
-  const queryRaw = vi.fn().mockResolvedValue(rows);
+  const queryRaw = vi.fn();
+
+  beforeEach(() => {
+    queryRaw.mockResolvedValue(
+      chunks.map((chunk) => ({ ...chunk, distance: 0.3 })),
+    );
+  });
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -32,7 +38,7 @@ describe('Search (e2e)', () => {
     await app.close();
   });
 
-  it('returns the closest chunks for a question', async () => {
+  it('returns the closest chunks and the distance of the closest one', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/search')
       .send({ question: '  What is ingest?  ' })
@@ -41,7 +47,7 @@ describe('Search (e2e)', () => {
     expect(response.body).toEqual({
       status: 200,
       message: 'Chunks found',
-      data: { chunks: rows },
+      data: { chunks, distance: 0.3 },
     });
     expect(embed).toHaveBeenCalledWith('What is ingest?');
 
@@ -59,6 +65,17 @@ describe('Search (e2e)', () => {
       60,
       4,
     ]);
+  });
+
+  it('returns no distance when there are no chunks', async () => {
+    queryRaw.mockResolvedValue([]);
+
+    const response = await request(app.getHttpServer())
+      .post('/api/search')
+      .send({ question: 'What is ingest?' })
+      .expect(200);
+
+    expect(response.body.data).toEqual({ chunks: [], distance: null });
   });
 
   it('drops a leading dash and quotes from the words query', async () => {

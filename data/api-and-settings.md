@@ -42,7 +42,7 @@ The embedding model is `nomic-embed-text`, and each embedding has 768 numbers. T
 
 ## Environment values
 
-The API reads its settings from the `.env` file. `DATABASE_URL` is the Postgres connection and is required. `PORT` defaults to 5000. `OLLAMA_URL` defaults to `http://localhost:11434`. `WEB_ORIGIN` defaults to `http://localhost:5001`.
+The API reads its settings from the `.env` file. `DATABASE_URL` is the Postgres connection and is required. `PORT` defaults to 5000. `OLLAMA_URL` defaults to `http://localhost:11434`. `WEB_ORIGIN` defaults to `http://localhost:5001`. `MAX_DISTANCE` is required. If the closest chunk is farther than this, `/ask` answers "I don't know" without calling `llama3.2`.
 
 ## Database table
 
