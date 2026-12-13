@@ -1,10 +1,10 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from './../src/app.module.js';
-import { configureApp } from './../src/app.setup.js';
-import { OllamaService } from '../src/infra/ollama/ollama.service.js';
-import { PrismaService } from '../src/infra/prisma/prisma.service.js';
+import { AppModule } from '../apps/api/src/app.module.js';
+import { configureApp } from '../apps/api/src/app.setup.js';
+import { OllamaService } from '@app/infra/ollama/ollama.service.js';
+import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
 describe('Ask (e2e)', () => {
   let app: NestExpressApplication;

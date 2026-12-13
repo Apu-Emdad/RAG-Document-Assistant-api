@@ -252,6 +252,7 @@ The response has this shape. Without a supported GPU, it can take up to about a 
 | Command            | What it does                                     |
 | ------------------ | ------------------------------------------------ |
 | `yarn dev`         | Start the API in watch mode                      |
+| `yarn worker:dev`  | Start the worker in watch mode                   |
 | `yarn docker:deps` | Start Postgres and Ollama                        |
 | `yarn migrate:dev` | Apply or create database migrations              |
 | `yarn ingest`      | Read `data/` and save the chunks                 |
@@ -266,20 +267,23 @@ The response has this shape. Without a supported GPU, it can take up to about a 
 ```
 data/           the documents the app answers from
 prisma/         database schema and migrations
-src/
-  common/       error filter and logger, Result interface
-  config/       checks the .env values on startup
-  health/       health check
+apps/
+  api/src/
+    health/     health check
+    modules/
+      ingest/     splits documents and saves the chunks
+      search/     POST /api/search
+      ask/        POST /api/ask
+      documents/  /api/documents (upload, list, delete)
+    swagger/    Swagger UI changes
+    api.env.ts  checks the .env values of the API on startup
+    ingest.ts   the ingest script
+  worker/src/   background jobs, starts without an HTTP server
+libs/
+  common/       code used by both apps: error filter and logger, Result interface, base env
   infra/
     ollama/     calls to the Ollama models
     prisma/     database client
-  modules/
-    ingest/     splits documents and saves the chunks
-    search/     POST /api/search
-    ask/        POST /api/ask
-    documents/  /api/documents (upload, list, delete)
-  swagger/      Swagger UI changes
-  ingest.ts     the ingest script
 test/           end-to-end tests
 ```
 
