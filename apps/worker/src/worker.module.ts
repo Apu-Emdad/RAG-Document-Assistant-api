@@ -1,17 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { PrismaModule } from '@app/infra/prisma/prisma.module.js';
-import { validateWorkerEnv } from './worker.env.js';
+import { PgListenerModule } from '@app/infra/pg-listener/pg-listener.module.js';
+import { IngestModule } from './ingest.module.js';
+import { WorkerService } from './worker.service.js';
 
-/** Root module of the worker app: no HTTP, only the database. Jobs are added here. */
+/** Root module of the worker app: no HTTP, only the database and Ollama. */
 @Module({
-  imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      cache: true,
-      validate: validateWorkerEnv,
-    }),
-    PrismaModule,
-  ],
+  imports: [IngestModule, PgListenerModule],
+  providers: [WorkerService],
 })
 export class WorkerModule {}

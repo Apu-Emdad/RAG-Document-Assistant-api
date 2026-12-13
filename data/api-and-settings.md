@@ -14,7 +14,9 @@ The API has three endpoints: `GET /health`, `POST /search`, and `POST /ask`.
 
 ## Documents
 
-`POST /documents` uploads one file as form data, in the field `file`. It must be `.md`, `.txt` or `.pdf`, and up to 5 MB. The API cuts it into chunks and saves them. If a file with the same name was uploaded before, its old chunks are replaced. `GET /documents` lists the files with their chunk counts. `DELETE /documents/{name}` deletes a file and its chunks. Each of these also deletes all saved answers, because they may be out of date.
+`POST /documents` uploads files as form data, in the field `files`. You can send up to 10 files. Each must be `.md`, `.txt` or `.pdf`, and up to 5 MB. If one file has a wrong type, nothing is saved. The API saves the files with the status `WAITING` and answers 202 at once. The worker then cuts it into chunks, embeds them and saves them, and sets the status to `READY`, or to `FAILED` with an error text. If a file with the same name was uploaded before, it is replaced. The worker must be running (`yarn worker:dev`), or the file stays `WAITING`.
+
+`GET /documents` lists the files with their status and chunk count. `GET /documents/events` sends each status change as a server-sent event, after the current status of every file. `DELETE /documents/{name}` deletes a file and its chunks. Saving or deleting a file also deletes all saved answers, because they may be out of date.
 
 ## POST /ask
 

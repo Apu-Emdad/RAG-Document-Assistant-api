@@ -1,12 +1,13 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import type { Prisma } from '@app/infra/generated/prisma/client.js';
 import { extractText, getDocumentProxy } from 'unpdf';
+import { SUPPORTED_EXTENSIONS } from '@app/common/constants/documents.js';
 import { OllamaService } from '@app/infra/ollama/ollama.service.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
 const DATA_DIR = join(process.cwd(), 'data');
-export const SUPPORTED_EXTENSIONS = ['.md', '.txt', '.pdf'];
 const CHUNK_SIZE = 500;
 const CHUNK_OVERLAP = 50;
 const HEADING = /^#{1,6}\s/;
@@ -62,17 +63,23 @@ export class IngestService {
 
   /**
    * Saves one file. Its old chunks are replaced, the other files are not touched.
+   * `after` runs in the same transaction, for example to mark the file as ready.
    * Returns how many chunks were saved.
    */
-  async ingestFile(source: string, content: Buffer): Promise<number> {
+  async ingestFile(
+    source: string,
+    content: Buffer,
+    after: Prisma.PrismaPromise<unknown>[] = [],
+  ): Promise<number> {
     const text = await this.readText(source, content);
     const chunks = await this.embedText(source, text);
-    if (!chunks.length) throw new BadRequestException('File has no text');
+    if (!chunks.length) throw new Error('File has no text');
 
     await this.prisma.$transaction([
       this.prisma.$executeRaw`DELETE FROM chunks WHERE source = ${source}`,
       this.prisma.$executeRaw`DELETE FROM cached_answers`,
       ...chunks.map((chunk) => this.insertChunk(chunk)),
+      ...after,
     ]);
 
     return chunks.length;
@@ -88,7 +95,7 @@ export class IngestService {
       const { text } = await extractText(pdf, { mergePages: true });
       return text;
     } catch {
-      throw new BadRequestException('PDF file could not be read');
+      throw new Error('PDF file could not be read');
     }
   }
 

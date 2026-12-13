@@ -26,7 +26,13 @@ yarn docker:deps
 yarn dev
 ```
 
-When you are done, stop the API with Ctrl+C, then stop the containers:
+To upload files, start the worker in a second terminal. It ingests the uploaded files in the background:
+
+```bash
+yarn worker:dev
+```
+
+When you are done, stop the API (and the worker) with Ctrl+C, then stop the containers:
 
 ```bash
 docker compose stop

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../apps/api/src/app.module.js';
 import { configureApp } from '../apps/api/src/app.setup.js';
 import { OllamaService } from '@app/infra/ollama/ollama.service.js';
+import { PgListenerService } from '@app/infra/pg-listener/pg-listener.service.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
 describe('Ask (e2e)', () => {
@@ -32,6 +33,8 @@ describe('Ask (e2e)', () => {
     );
 
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PgListenerService)
+      .useValue({ listen: vi.fn() })
       .overrideProvider(PrismaService)
       .useValue({ $queryRaw: queryRaw, $executeRaw: executeRaw })
       .overrideProvider(OllamaService)

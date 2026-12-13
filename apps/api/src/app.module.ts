@@ -7,10 +7,10 @@ import { ErrorMessageInterceptor } from '@app/common/interceptors/error-message.
 import { validateApiEnv } from './api.env.js';
 import { HealthController } from './health/health.controller.js';
 import { OllamaModule } from '@app/infra/ollama/ollama.module.js';
+import { PgListenerModule } from '@app/infra/pg-listener/pg-listener.module.js';
 import { PrismaModule } from '@app/infra/prisma/prisma.module.js';
 import { AskModule } from './modules/ask/ask.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
-import { IngestModule } from './modules/ingest/ingest.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 
 @Module({
@@ -21,9 +21,9 @@ import { SearchModule } from './modules/search/search.module.js';
       validate: validateApiEnv,
     }),
     PrismaModule,
+    PgListenerModule,
     OllamaModule,
     ErrorLoggerModule,
-    IngestModule,
     SearchModule,
     AskModule,
     DocumentsModule,
