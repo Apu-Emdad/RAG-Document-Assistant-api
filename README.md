@@ -121,7 +121,7 @@ flowchart LR
 
 ## Future improvements
 
-- **Daily cleanup of cached answers:** a background job deletes answers not used for 7 days, so the table does not grow forever.
+- **Smarter cache invalidation:** each cached answer expires after a set time (a TTL, chosen to suit the project), so a stale answer disappears by itself and the table cannot grow forever. When a file is replaced or deleted, only the cached answers that used it are removed, instead of the whole cache.
 - **A faster answer model:** run `llama3.2` on a GPU server (for example with vLLM), or use a hosted model, so many people can ask at the same time.
 - **More than one API copy:** run several copies behind a load balancer, and use PgBouncer so they share a few database connections.
 - **Limits per user:** each user can ask a set number of questions per minute, so one user cannot slow down the others.
