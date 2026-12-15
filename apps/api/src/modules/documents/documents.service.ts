@@ -15,6 +15,7 @@ import {
 import type { Result } from '@app/common/interfaces/result.interface.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { DocumentEventsService } from './document-events.service.js';
+import { ListDocumentsDto } from './documents.dto.js';
 
 interface DocumentItem {
   name: string;
@@ -76,11 +77,42 @@ export class DocumentsService {
     };
   }
 
-  async list(): Promise<Result> {
+  /** One page of files, sorted by name, with the total so the page knows when to stop loading. */
+  async list({ page = 1, pageSize = 20 }: ListDocumentsDto): Promise<Result> {
+    const offset = (page - 1) * pageSize;
+
+    // Files in the table, and files that only have chunks (from `yarn ingest`), which are ready.
+    const [documents, [{ total }]] = await Promise.all([
+      this.prisma.$queryRaw<(DocumentItem & { size: number | null })[]>`
+        WITH names AS (
+          SELECT name FROM documents
+          UNION
+          SELECT source FROM chunks
+        ),
+        counts AS (
+          SELECT source, COUNT(*)::int AS chunks FROM chunks GROUP BY source
+        )
+        SELECT n.name,
+               COALESCE(d.status::text, 'READY') AS status,
+               d.error,
+               COALESCE(c.chunks, 0) AS chunks,
+               octet_length(d.content) AS size
+        FROM names n
+        LEFT JOIN documents d ON d.name = n.name
+        LEFT JOIN counts c ON c.source = n.name
+        ORDER BY n.name
+        LIMIT ${pageSize} OFFSET ${offset}
+      `,
+      this.prisma.$queryRaw<{ total: number }[]>`
+        SELECT COUNT(*)::int AS total
+        FROM (SELECT name FROM documents UNION SELECT source FROM chunks) names
+      `,
+    ]);
+
     return {
       status: HttpStatus.OK,
       message: 'Documents found',
-      data: { documents: await this.findAll() },
+      data: { documents, total, page, pageSize },
     };
   }
 

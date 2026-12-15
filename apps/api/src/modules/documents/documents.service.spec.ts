@@ -98,23 +98,31 @@ describe('DocumentsService', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it('lists the saved files, and files that only have chunks as ready', async () => {
-    findMany.mockResolvedValue([
-      { name: 'b.pdf', status: 'WAITING', error: null },
-      { name: 'a.md', status: 'READY', error: null },
-    ]);
-    queryRaw.mockResolvedValue([
-      { name: 'a.md', chunks: 4 },
-      { name: 'from-ingest.md', chunks: 2 },
-    ]);
+  it('lists one page of files with the total', async () => {
+    const rows = [
+      { name: 'c.md', status: 'READY', error: null, chunks: 4, size: 900 },
+    ];
+    queryRaw.mockResolvedValueOnce(rows).mockResolvedValueOnce([{ total: 3 }]);
 
-    const result = await service.list();
+    const result = await service.list({ page: 2, pageSize: 2 });
 
-    expect(result.data.documents).toEqual([
-      { name: 'a.md', status: 'READY', error: null, chunks: 4 },
-      { name: 'b.pdf', status: 'WAITING', error: null, chunks: 0 },
-      { name: 'from-ingest.md', status: 'READY', error: null, chunks: 2 },
-    ]);
+    expect(result.data).toEqual({
+      documents: rows,
+      total: 3,
+      page: 2,
+      pageSize: 2,
+    });
+    // LIMIT is the page size and OFFSET skips the first page.
+    expect(queryRaw.mock.calls[0].slice(1)).toEqual([2, 2]);
+  });
+
+  it('starts at page 1 with 20 files when no page is asked', async () => {
+    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]);
+
+    const result = await service.list({});
+
+    expect(result.data).toMatchObject({ page: 1, pageSize: 20 });
+    expect(queryRaw.mock.calls[0].slice(1)).toEqual([20, 0]);
   });
 
   it('answers 404 when the document to delete does not exist', async () => {
