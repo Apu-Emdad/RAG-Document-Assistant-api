@@ -5,6 +5,7 @@ import {
   MessageEvent,
   Param,
   Post,
+  Query,
   Res,
   Sse,
   UploadedFiles,
@@ -15,6 +16,7 @@ import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { Observable } from 'rxjs';
 import { MAX_FILE_SIZE, MAX_FILES } from '@app/common/constants/documents.js';
+import { ListDocumentsDto } from './documents.dto.js';
 import { DocumentsService } from './documents.service.js';
 
 @ApiTags('Documents')
@@ -49,8 +51,8 @@ export class DocumentsController {
   }
 
   @Get()
-  async list(@Res() res: Response) {
-    const result = await this.documentsService.list();
+  async list(@Query() query: ListDocumentsDto, @Res() res: Response) {
+    const result = await this.documentsService.list(query);
     res.status(result.status).json(result);
   }
 

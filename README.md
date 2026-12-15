@@ -248,7 +248,7 @@ Every route starts with `/api`, so a reverse proxy can send `/api` to the API an
 | `POST /api/search`             | Returns the 4 chunks closest to a question                                                                                                    |
 | `POST /api/ask`                | Returns an answer and its source chunks                                                                                                       |
 | `POST /api/documents`          | Uploads up to 10 `.md`, `.txt` or `.pdf` files (5 MB each) and answers 202. The worker ingests them. The same file name replaces the old file |
-| `GET /api/documents`           | Lists the files with their status and chunk count                                                                                             |
+| `GET /api/documents`           | Lists the files with their status, chunk count and size, 20 per page (`?page=2&pageSize=20`), with the total                                  |
 | `GET /api/documents/events`    | Sends the status changes of the files (server-sent events)                                                                                    |
 | `DELETE /api/documents/{name}` | Deletes a file and its chunks                                                                                                                 |
 
