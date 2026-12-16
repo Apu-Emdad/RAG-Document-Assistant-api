@@ -95,7 +95,9 @@ export class DocumentsService {
 
     // Files in the table, and files that only have chunks (from `yarn ingest`), which are ready.
     const [documents, [{ total }]] = await Promise.all([
-      this.prisma.$queryRaw<(DocumentItem & { size: number | null })[]>`
+      this.prisma.$queryRaw<
+        (DocumentItem & { size: number | null; uploadedAt: Date | null })[]
+      >`
         WITH names AS (
           SELECT name FROM documents
           UNION
@@ -108,7 +110,8 @@ export class DocumentsService {
                COALESCE(d.status::text, 'READY') AS status,
                d.error,
                COALESCE(c.chunks, 0) AS chunks,
-               octet_length(d.content) AS size
+               octet_length(d.content) AS size,
+               d.created_at AS "uploadedAt"
         FROM names n
         LEFT JOIN documents d ON d.name = n.name
         LEFT JOIN counts c ON c.source = n.name

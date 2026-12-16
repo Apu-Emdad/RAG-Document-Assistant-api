@@ -106,7 +106,14 @@ describe('DocumentsService', () => {
 
   it('lists one page of files with the total', async () => {
     const rows = [
-      { name: 'c.md', status: 'READY', error: null, chunks: 4, size: 900 },
+      {
+        name: 'c.md',
+        status: 'READY',
+        error: null,
+        chunks: 4,
+        size: 900,
+        uploadedAt: new Date('2026-12-16T14:33:24.135Z'),
+      },
     ];
     queryRaw.mockResolvedValueOnce(rows).mockResolvedValueOnce([{ total: 3 }]);
 
@@ -127,9 +134,9 @@ describe('DocumentsService', () => {
 
     await service.list({});
 
-    expect(queryRaw.mock.calls[0][0].join('?')).toContain(
-      'ORDER BY d.created_at DESC NULLS LAST, n.name',
-    );
+    const sql = queryRaw.mock.calls[0][0].join('?');
+    expect(sql).toContain('ORDER BY d.created_at DESC NULLS LAST, n.name');
+    expect(sql).toContain('d.created_at AS "uploadedAt"');
   });
 
   it('starts at page 1 with 20 files when no page is asked', async () => {

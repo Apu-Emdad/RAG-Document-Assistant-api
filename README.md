@@ -266,15 +266,15 @@ If you change `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_P
 
 Every route starts with `/api`, so a reverse proxy can send `/api` to the API and everything else to the web app.
 
-| Endpoint                       | What it does                                                                                                                                  |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`              | Checks that the API is running                                                                                                                |
-| `POST /api/search`             | Returns the 4 chunks closest to a question                                                                                                    |
-| `POST /api/ask`                | Returns an answer and its source chunks                                                                                                       |
-| `POST /api/documents`          | Uploads up to 10 `.md`, `.txt` or `.pdf` files (5 MB each) and answers 202. The worker ingests them. The same file name replaces the old file |
-| `GET /api/documents`           | Lists the files, newest upload first, with their status, chunk count and size, 20 per page (`?page=2&pageSize=20`), with the total            |
-| `GET /api/documents/events`    | Sends the status changes of the files (server-sent events)                                                                                    |
-| `DELETE /api/documents/{name}` | Deletes a file and its chunks                                                                                                                 |
+| Endpoint                       | What it does                                                                                                                                    |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`              | Checks that the API is running                                                                                                                  |
+| `POST /api/search`             | Returns the 4 chunks closest to a question                                                                                                      |
+| `POST /api/ask`                | Returns an answer and its source chunks                                                                                                         |
+| `POST /api/documents`          | Uploads up to 10 `.md`, `.txt` or `.pdf` files (5 MB each) and answers 202. The worker ingests them. The same file name replaces the old file   |
+| `GET /api/documents`           | Lists the files, newest upload first, with their status, chunk count, size and upload time, 20 per page (`?page=2&pageSize=20`), with the total |
+| `GET /api/documents/events`    | Sends the status changes of the files (server-sent events)                                                                                      |
+| `DELETE /api/documents/{name}` | Deletes a file and its chunks                                                                                                                   |
 
 ### Example: search
 
@@ -322,7 +322,7 @@ The response has this shape. Without a supported GPU, it can take up to about a 
 | `yarn worker:dev`  | Start the worker in watch mode                   |
 | `yarn docker:deps` | Start Postgres and Ollama                        |
 | `yarn migrate:dev` | Apply or create database migrations              |
-| `yarn ingest`      | Read `data/` and save the chunks                 |
+| `yarn ingest`      | Read `data/` and save the files and their chunks |
 | `yarn build`       | Compile to `dist/`                               |
 | `yarn lint`        | Run oxlint                                       |
 | `yarn typecheck`   | Check the TypeScript types                       |
