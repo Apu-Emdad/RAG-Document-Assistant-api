@@ -8,6 +8,7 @@ import {
   DOCUMENT_STATUS_CHANNEL,
   DOCUMENT_UPLOADED_CHANNEL,
 } from '@app/common/constants/documents.js';
+import { formatDuration } from '@app/common/utils/format-duration.util.js';
 import { PgListenerService } from '@app/infra/pg-listener/pg-listener.service.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { IngestService } from './ingest.service.js';
@@ -114,13 +115,17 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
     if (!row) return false;
 
     this.logger.log(`${row.name}: processing`);
+    const startedAt = Date.now();
     try {
       const chunks = await this.ingest.ingestFile(
         row.name,
         Buffer.from(row.content),
-        [this.setStatus(row.id, 'READY', null)],
+        // The time is taken here, after the chunks are made, and before the save.
+        [this.setStatus(row.id, 'READY', null, Date.now() - startedAt)],
       );
-      this.logger.log(`${row.name}: ${chunks} chunks`);
+      this.logger.log(
+        `${row.name}: ${chunks} chunks in ${formatDuration(Date.now() - startedAt)}`,
+      );
     } catch (error) {
       const message = (error as Error).message.slice(0, MAX_ERROR_LENGTH);
       this.logger.warn(`${row.name}: ${message}`);
@@ -137,11 +142,12 @@ export class WorkerService implements OnModuleInit, OnModuleDestroy {
     id: number,
     status: 'READY' | 'FAILED',
     error: string | null,
+    processingMs: number | null = null,
   ) {
     return this.prisma.$queryRaw`
       WITH updated AS (
         UPDATE documents
-        SET status = ${status}::"DocumentStatus", error = ${error}, updated_at = now()
+        SET status = ${status}::"DocumentStatus", error = ${error}, processing_ms = ${processingMs}::int, updated_at = now()
         WHERE id = ${id} AND status = 'PROCESSING'
         RETURNING name, status, error
       )

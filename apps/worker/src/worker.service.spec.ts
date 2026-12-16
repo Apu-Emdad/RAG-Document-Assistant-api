@@ -62,7 +62,14 @@ describe('WorkerService', () => {
     expect(name).toBe('a.md');
     expect(content.toString()).toBe('text');
     expect(after).toHaveLength(1);
-    expect(after[0].values).toEqual(['READY', null, 1, 'document_status']);
+    // The values: status, error, how long it took in ms, the id and the channel.
+    expect(after[0].values).toEqual([
+      'READY',
+      null,
+      expect.any(Number),
+      1,
+      'document_status',
+    ]);
   });
 
   it('puts back a file that was left processing by a worker that stopped', async () => {
@@ -85,6 +92,7 @@ describe('WorkerService', () => {
     expect(failed.values).toEqual([
       'FAILED',
       'PDF file could not be read',
+      null,
       1,
       'document_status',
     ]);

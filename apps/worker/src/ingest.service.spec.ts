@@ -72,8 +72,16 @@ describe('IngestService', () => {
     // Each file is saved as ready, with its bytes and one shared upload time.
     expect(firstSave.upsert).toMatchObject({
       where: { name: 'a.md' },
-      create: { name: 'a.md', status: 'READY' },
-      update: { status: 'READY', error: null },
+      create: {
+        name: 'a.md',
+        status: 'READY',
+        processingMs: expect.any(Number),
+      },
+      update: {
+        status: 'READY',
+        error: null,
+        processingMs: expect.any(Number),
+      },
     });
     expect(Buffer.from(firstSave.upsert.create.content).toString()).toBe(
       'first file',

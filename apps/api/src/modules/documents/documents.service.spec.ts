@@ -104,48 +104,88 @@ describe('DocumentsService', () => {
     expect(transaction).not.toHaveBeenCalled();
   });
 
-  it('lists one page of files with the total', async () => {
-    const rows = [
-      {
-        name: 'c.md',
-        status: 'READY',
-        error: null,
-        chunks: 4,
-        size: 900,
-        uploadedAt: new Date('2026-12-16T14:33:24.135Z'),
-      },
-    ];
-    queryRaw.mockResolvedValueOnce(rows).mockResolvedValueOnce([{ total: 3 }]);
+  /** The pieces of the list query: the strings, then the values in the order of the template. */
+  const listQuery = () => {
+    const [strings, where, orderBy, pageSize, offset] = queryRaw.mock.calls[0];
+    return {
+      sql: strings.join('?'),
+      where,
+      orderBy,
+      pageSize,
+      offset,
+    };
+  };
+
+  it('lists one page of files with the total, without the total in each file', async () => {
+    const row = {
+      name: 'c.md',
+      type: 'md',
+      status: 'READY',
+      error: null,
+      chunks: 4,
+      size: 900,
+      uploadedAt: new Date('2026-12-16T14:33:24.135Z'),
+      ingestedAt: new Date('2026-12-16T14:34:00.000Z'),
+      processingMs: 17300,
+    };
+    queryRaw.mockResolvedValueOnce([{ ...row, total: 3 }]);
 
     const result = await service.list({ page: 2, pageSize: 2 });
 
     expect(result.data).toEqual({
-      documents: rows,
+      documents: [row],
       total: 3,
       page: 2,
       pageSize: 2,
     });
     // LIMIT is the page size and OFFSET skips the first page.
-    expect(queryRaw.mock.calls[0].slice(1)).toEqual([2, 2]);
+    const { pageSize, offset } = listQuery();
+    expect([pageSize, offset]).toEqual([2, 2]);
   });
 
-  it('lists the newest upload first, and files without an upload time last', async () => {
-    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]);
-
-    await service.list({});
-
-    const sql = queryRaw.mock.calls[0][0].join('?');
-    expect(sql).toContain('ORDER BY d.created_at DESC NULLS LAST, n.name');
-    expect(sql).toContain('d.created_at AS "uploadedAt"');
-  });
-
-  it('starts at page 1 with 20 files when no page is asked', async () => {
-    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]);
+  it('starts at page 1 with 20 files, in the default order, when nothing is asked', async () => {
+    queryRaw.mockResolvedValueOnce([]);
 
     const result = await service.list({});
 
-    expect(result.data).toMatchObject({ page: 1, pageSize: 20 });
-    expect(queryRaw.mock.calls[0].slice(1)).toEqual([20, 0]);
+    expect(result.data).toEqual({
+      documents: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+    });
+    const { sql, where, orderBy, pageSize, offset } = listQuery();
+    expect(where.sql).toBe('');
+    // No column: last ingested, then last uploaded, then the name.
+    expect(orderBy.sql).toBe('"ingestedAt" DESC, "uploadedAt" DESC, name');
+    expect([pageSize, offset]).toEqual([20, 0]);
+    // A file is ingested when it is ready, and its time is saved.
+    expect(sql).toContain('"ingestedAt"');
+    expect(sql).toContain('d.processing_ms AS "processingMs"');
+  });
+
+  it('filters by name, type and status with values, never with text in the SQL', async () => {
+    queryRaw.mockResolvedValueOnce([]);
+
+    await service.list({ search: '50%_a', type: 'md', status: 'READY' });
+
+    const { where } = listQuery();
+    expect(where.sql).toContain('name ILIKE');
+    expect(where.sql).toContain("ESCAPE '!'");
+    expect(where.sql).toContain('type =');
+    expect(where.sql).toContain('status =');
+    // The % and _ of the search are escaped, so they are not wildcards.
+    expect(where.values).toEqual(['%50!%!_a%', 'md', 'READY']);
+  });
+
+  it('sorts by the asked column and order', async () => {
+    queryRaw.mockResolvedValueOnce([]);
+
+    await service.list({ sortBy: 'size', order: 'asc' });
+
+    // One column only. The name just keeps the pages in a steady order.
+    const { orderBy } = listQuery();
+    expect(orderBy.sql).toBe('size ASC, name');
   });
 
   it('answers 404 when the document to delete does not exist', async () => {

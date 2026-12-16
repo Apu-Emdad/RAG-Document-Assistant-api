@@ -266,15 +266,15 @@ If you change `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` or `POSTGRES_P
 
 Every route starts with `/api`, so a reverse proxy can send `/api` to the API and everything else to the web app.
 
-| Endpoint                       | What it does                                                                                                                                    |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`              | Checks that the API is running                                                                                                                  |
-| `POST /api/search`             | Returns the 4 chunks closest to a question                                                                                                      |
-| `POST /api/ask`                | Returns an answer and its source chunks                                                                                                         |
-| `POST /api/documents`          | Uploads up to 10 `.md`, `.txt` or `.pdf` files (5 MB each) and answers 202. The worker ingests them. The same file name replaces the old file   |
-| `GET /api/documents`           | Lists the files, newest upload first, with their status, chunk count, size and upload time, 20 per page (`?page=2&pageSize=20`), with the total |
-| `GET /api/documents/events`    | Sends the status changes of the files (server-sent events)                                                                                      |
-| `DELETE /api/documents/{name}` | Deletes a file and its chunks                                                                                                                   |
+| Endpoint                       | What it does                                                                                                                                                                                                                                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`              | Checks that the API is running                                                                                                                                                                                                                                                                           |
+| `POST /api/search`             | Returns the 4 chunks closest to a question                                                                                                                                                                                                                                                               |
+| `POST /api/ask`                | Returns an answer and its source chunks                                                                                                                                                                                                                                                                  |
+| `POST /api/documents`          | Uploads up to 10 `.md`, `.txt` or `.pdf` files (5 MB each) and answers 202. The worker ingests them. The same file name replaces the old file                                                                                                                                                            |
+| `GET /api/documents`           | Lists the files with their status, chunk count, size, upload time, ingest time and how long ingest took. 20 per page (`?page=2&pageSize=20`), with the total. Filter with `search`, `type` and `status`. Sort with `sortBy` and `order` (without it: last ingested first, then last uploaded, then name) |
+| `GET /api/documents/events`    | Sends the status changes of the files (server-sent events)                                                                                                                                                                                                                                               |
+| `DELETE /api/documents/{name}` | Deletes a file and its chunks                                                                                                                                                                                                                                                                            |
 
 ### Example: search
 

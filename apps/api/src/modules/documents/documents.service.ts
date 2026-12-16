@@ -10,9 +10,11 @@ import { from, map, merge, mergeMap, Observable } from 'rxjs';
 import {
   DOCUMENT_UPLOADED_CHANNEL,
   SUPPORTED_EXTENSIONS,
+  type DOCUMENT_SORT_COLUMNS,
   type DocumentStatusEvent,
 } from '@app/common/constants/documents.js';
 import type { Result } from '@app/common/interfaces/result.interface.js';
+import { Prisma } from '@app/infra/generated/prisma/client.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 import { DocumentEventsService } from './document-events.service.js';
 import { ListDocumentsDto } from './documents.dto.js';
@@ -23,6 +25,27 @@ interface DocumentItem {
   error: string | null;
   chunks: number;
 }
+
+/** A row of the list query. `total` is the number of files that match, on every row. */
+interface DocumentRow extends DocumentItem {
+  type: string;
+  size: number | null;
+  uploadedAt: Date | null;
+  ingestedAt: Date | null;
+  processingMs: number | null;
+  total: number;
+}
+
+/** The SQL of each sort column. Only these fixed pieces are ever put in the ORDER BY, never the request text. */
+const SORT_SQL: Record<(typeof DOCUMENT_SORT_COLUMNS)[number], Prisma.Sql> = {
+  name: Prisma.sql`lower(name)`,
+  type: Prisma.sql`type`,
+  size: Prisma.sql`size`,
+  uploadedAt: Prisma.sql`"uploadedAt"`,
+  ingestedAt: Prisma.sql`"ingestedAt"`,
+  status: Prisma.sql`status`,
+  chunks: Prisma.sql`chunks`,
+};
 
 @Injectable()
 export class DocumentsService {
@@ -66,6 +89,7 @@ export class DocumentsService {
             content,
             status: 'WAITING',
             error: null,
+            processingMs: null,
             createdAt: uploadedAt,
           },
         }),
@@ -87,42 +111,79 @@ export class DocumentsService {
   }
 
   /**
-   * One page of files, the newest upload first, with the total so the page knows when to stop loading.
-   * Files that only have chunks (from `yarn ingest`) have no upload time, so they come last, by name.
+   * One page of files, with the total so the page knows when to stop loading.
+   * It can be filtered (name, type, status) and sorted by a column. The default (no `sortBy`) is the last ingested first, then the last uploaded, then the name.
+   * With a `sortBy` the files are sorted by that column only, and the name breaks a tie.
+   * An empty value counts as the biggest, so a file that is not ready yet (no ingest time) comes first when the newest is first.
    */
-  async list({ page = 1, pageSize = 20 }: ListDocumentsDto): Promise<Result> {
+  async list({
+    page = 1,
+    pageSize = 20,
+    search,
+    type,
+    status,
+    sortBy,
+    order = 'desc',
+  }: ListDocumentsDto): Promise<Result> {
     const offset = (page - 1) * pageSize;
 
+    // "!" is the escape character, so a search for "50%" or "a_b" matches those characters only.
+    const filters = [
+      search
+        ? Prisma.sql`name ILIKE ${`%${search.replace(/[!%_]/g, '!$&')}%`} ESCAPE '!'`
+        : undefined,
+      type ? Prisma.sql`type = ${type}` : undefined,
+      status ? Prisma.sql`status = ${status}` : undefined,
+    ].filter((filter) => filter !== undefined);
+    const where = filters.length
+      ? Prisma.sql`WHERE ${Prisma.join(filters, ' AND ')}`
+      : Prisma.empty;
+    // Without a column, the files come last ingested first, then last uploaded first, then by name.
+    // With a column, they are sorted by that column only. The name makes the order the same on every page.
+    const direction = order === 'asc' ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const orderBy = sortBy
+      ? Prisma.sql`${SORT_SQL[sortBy]} ${direction}, name`
+      : Prisma.sql`"ingestedAt" DESC, "uploadedAt" DESC, name`;
+
     // Files in the table, and files that only have chunks (from `yarn ingest`), which are ready.
-    const [documents, [{ total }]] = await Promise.all([
-      this.prisma.$queryRaw<
-        (DocumentItem & { size: number | null; uploadedAt: Date | null })[]
-      >`
-        WITH names AS (
-          SELECT name FROM documents
-          UNION
-          SELECT source FROM chunks
-        ),
-        counts AS (
-          SELECT source, COUNT(*)::int AS chunks FROM chunks GROUP BY source
-        )
+    // The ingest time is the last update of a ready file, because the worker updates it when the file becomes ready.
+    const rows = await this.prisma.$queryRaw<DocumentRow[]>`
+      WITH names AS (
+        SELECT name FROM documents
+        UNION
+        SELECT source FROM chunks
+      ),
+      counts AS (
+        SELECT source, COUNT(*)::int AS chunks FROM chunks GROUP BY source
+      ),
+      items AS (
         SELECT n.name,
+               CASE
+                 WHEN lower(n.name) LIKE '%.md' THEN 'md'
+                 WHEN lower(n.name) LIKE '%.txt' THEN 'txt'
+                 WHEN lower(n.name) LIKE '%.pdf' THEN 'pdf'
+                 ELSE ''
+               END AS type,
                COALESCE(d.status::text, 'READY') AS status,
                d.error,
                COALESCE(c.chunks, 0) AS chunks,
                octet_length(d.content) AS size,
-               d.created_at AS "uploadedAt"
+               d.created_at AS "uploadedAt",
+               CASE WHEN COALESCE(d.status::text, 'READY') = 'READY' THEN d.updated_at END AS "ingestedAt",
+               d.processing_ms AS "processingMs"
         FROM names n
         LEFT JOIN documents d ON d.name = n.name
         LEFT JOIN counts c ON c.source = n.name
-        ORDER BY d.created_at DESC NULLS LAST, n.name
-        LIMIT ${pageSize} OFFSET ${offset}
-      `,
-      this.prisma.$queryRaw<{ total: number }[]>`
-        SELECT COUNT(*)::int AS total
-        FROM (SELECT name FROM documents UNION SELECT source FROM chunks) names
-      `,
-    ]);
+      )
+      SELECT *, COUNT(*) OVER()::int AS total
+      FROM items
+      ${where}
+      ORDER BY ${orderBy}
+      LIMIT ${pageSize} OFFSET ${offset}
+    `;
+
+    const total = rows[0]?.total ?? 0;
+    const documents = rows.map(({ total: _total, ...document }) => document);
 
     return {
       status: HttpStatus.OK,

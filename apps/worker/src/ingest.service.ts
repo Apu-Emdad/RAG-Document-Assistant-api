@@ -39,16 +39,17 @@ export class IngestService {
       .sort();
 
     const chunks: NewChunk[] = [];
-    const saved: { source: string; content: Buffer }[] = [];
+    const saved: { source: string; content: Buffer; ms: number }[] = [];
     for (const source of files) {
       const startedAt = Date.now();
       const content = await readFile(join(dataDir, source));
       const text = await this.readText(source, content);
       const fileChunks = await this.embedText(source, text);
       chunks.push(...fileChunks);
-      saved.push({ source, content });
+      const ms = Date.now() - startedAt;
+      saved.push({ source, content, ms });
       this.logger.log(
-        `${source}: ${fileChunks.length} chunks in ${formatDuration(Date.now() - startedAt)}`,
+        `${source}: ${fileChunks.length} chunks in ${formatDuration(ms)}`,
       );
     }
 
@@ -63,7 +64,7 @@ export class IngestService {
       // Saved answers were written from the old chunks.
       this.prisma.$executeRaw`DELETE FROM cached_answers`,
       ...chunks.map((chunk) => this.insertChunk(chunk)),
-      ...saved.map(({ source, content }) => {
+      ...saved.map(({ source, content, ms }) => {
         // A copy, because Prisma wants a plain Uint8Array for bytes.
         const bytes = new Uint8Array(content);
         return this.prisma.document.upsert({
@@ -72,12 +73,14 @@ export class IngestService {
             name: source,
             content: bytes,
             status: 'READY',
+            processingMs: ms,
             createdAt: uploadedAt,
           },
           update: {
             content: bytes,
             status: 'READY',
             error: null,
+            processingMs: ms,
             createdAt: uploadedAt,
           },
         });
