@@ -196,6 +196,12 @@ docker exec rag-document-assistant-ollama ollama pull nomic-embed-text
 docker exec rag-document-assistant-ollama ollama pull llama3.2
 ```
 
+To see which models you already have, list them:
+
+```bash
+docker exec rag-document-assistant-ollama ollama list
+```
+
 **6. Create the database table**
 
 You only do this once. It turns on pgvector and creates the `chunks` table.
@@ -205,6 +211,8 @@ yarn migrate:dev
 ```
 
 **7. Load the documents**
+
+The `data/` folder is not in git. Create it and put your `.md`, `.txt` or `.pdf` files in it.
 
 ```bash
 yarn ingest

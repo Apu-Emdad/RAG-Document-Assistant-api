@@ -150,3 +150,6 @@ vite.config.ts.timestamp-*
 
 # Prisma generated client
 libs/infra/generated/
+
+# Documents the app answers from (kept on your computer only)
+data/
