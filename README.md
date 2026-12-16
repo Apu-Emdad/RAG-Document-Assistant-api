@@ -356,6 +356,10 @@ libs/
 test/           end-to-end tests
 ```
 
+## Contributing
+
+This is an open source project, and contributions are welcome: bug reports, ideas, documentation, and code. Read [CONTRIBUTING.md](CONTRIBUTING.md) to start, and follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, read [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT](LICENSE) © Emdadul Haque Apu
