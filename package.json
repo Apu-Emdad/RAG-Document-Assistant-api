@@ -7,13 +7,13 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "node scripts/check-node.mjs && prisma generate && nest build",
+    "build": "node scripts/check-node.mjs && prisma generate && nest build api && nest build worker",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\" \"test/**/*.ts\"",
     "start": "node scripts/check-node.mjs && nest start api",
     "dev": "node scripts/check-node.mjs && prisma generate && nest start api --watch",
     "worker:dev": "node scripts/check-node.mjs && prisma generate && nest start worker --watch",
     "start:debug": "node scripts/check-node.mjs && nest start api --debug --watch",
-    "start:prod": "node scripts/check-node.mjs && node dist/apps/api/src/main",
+    "start:prod": "node scripts/check-node.mjs && node dist/api/apps/api/src/main",
     "lint": "oxlint --type-aware apps/ libs/ test/",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/check-node.mjs && vitest run",
@@ -25,7 +25,7 @@
     "migrate:dev": "prisma migrate dev",
     "migrate:deploy": "prisma migrate deploy",
     "docker:deps": "docker compose up -d postgres ollama",
-    "ingest": "yarn build && node dist/apps/worker/src/ingest"
+    "ingest": "yarn build && node dist/worker/apps/worker/src/ingest"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

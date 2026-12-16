@@ -1,6 +1,10 @@
 import { networkInterfaces } from 'node:os';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import {
+  DOCUMENT_STATUS_CHANNEL,
+  DOCUMENT_UPLOADED_CHANNEL,
+} from '@app/common/constants/documents.js';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
@@ -62,6 +66,9 @@ function printStartupInfo(port: number): void {
     lines.push(`  Network:  http://${networkAddress}:${port}`);
   lines.push(
     `  Docs:     http://${docsHost}:${port}/${DOCS_PATH}`,
+    '',
+    `  Publishing to:   ${[DOCUMENT_UPLOADED_CHANNEL].join(', ')}`,
+    `  Subscribing to:  ${[DOCUMENT_STATUS_CHANNEL].join(', ')}`,
     divider,
     '',
   );
