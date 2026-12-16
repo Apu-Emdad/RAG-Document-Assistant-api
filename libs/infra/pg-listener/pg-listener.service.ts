@@ -72,7 +72,6 @@ export class PgListenerService implements OnModuleDestroy {
         await client.query(`LISTEN ${channel}`);
       }
       this.client = client;
-      this.logger.log(`Listening to ${[...this.handlers.keys()].join(', ')}`);
     } catch (error) {
       this.logger.error((error as Error).message);
       client.removeAllListeners('end');
