@@ -8,6 +8,7 @@ import { IngestService } from './ingest.service.js';
 describe('IngestService', () => {
   let dataDir: string;
   let executeRaw: ReturnType<typeof vi.fn>;
+  let upsert: ReturnType<typeof vi.fn>;
   let transaction: ReturnType<typeof vi.fn>;
   let embed: ReturnType<typeof vi.fn>;
   let service: IngestService;
@@ -20,10 +21,12 @@ describe('IngestService', () => {
         values,
       }),
     );
+    upsert = vi.fn((args) => ({ upsert: args }));
     transaction = vi.fn().mockResolvedValue([]);
     embed = vi.fn().mockResolvedValue([0.1, 0.2]);
     service = new IngestService(
       {
+        document: { upsert },
         $executeRaw: executeRaw,
         $transaction: transaction,
       } as unknown as PrismaService,
@@ -42,8 +45,14 @@ describe('IngestService', () => {
     await expect(service.ingest(dataDir)).resolves.toBe(2);
 
     expect(transaction).toHaveBeenCalledTimes(1);
-    const [deleteChunks, deleteAnswers, firstInsert, secondInsert] =
-      transaction.mock.calls[0][0];
+    const [
+      deleteChunks,
+      deleteAnswers,
+      firstInsert,
+      secondInsert,
+      firstSave,
+      secondSave,
+    ] = transaction.mock.calls[0][0];
     expect(deleteChunks.sql).toContain('DELETE FROM chunks');
     expect(deleteAnswers.sql).toContain('DELETE FROM cached_answers');
     expect(firstInsert.sql).toContain("to_tsvector('english'");
@@ -59,6 +68,20 @@ describe('IngestService', () => {
       '[0.1,0.2]',
       'second file',
     ]);
+
+    // Each file is saved as ready, with its bytes and one shared upload time.
+    expect(firstSave.upsert).toMatchObject({
+      where: { name: 'a.md' },
+      create: { name: 'a.md', status: 'READY' },
+      update: { status: 'READY', error: null },
+    });
+    expect(Buffer.from(firstSave.upsert.create.content).toString()).toBe(
+      'first file',
+    );
+    expect(secondSave.upsert.where.name).toBe('b.txt');
+    expect(secondSave.upsert.create.createdAt).toBe(
+      firstSave.upsert.create.createdAt,
+    );
   });
 
   it('replaces only the chunks of the saved file, and clears saved answers', async () => {

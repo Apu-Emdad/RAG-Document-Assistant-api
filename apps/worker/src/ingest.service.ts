@@ -39,14 +39,14 @@ export class IngestService {
       .sort();
 
     const chunks: NewChunk[] = [];
+    const saved: { source: string; content: Buffer }[] = [];
     for (const source of files) {
       const startedAt = Date.now();
-      const text = await this.readText(
-        source,
-        await readFile(join(dataDir, source)),
-      );
+      const content = await readFile(join(dataDir, source));
+      const text = await this.readText(source, content);
       const fileChunks = await this.embedText(source, text);
       chunks.push(...fileChunks);
+      saved.push({ source, content });
       this.logger.log(
         `${source}: ${fileChunks.length} chunks in ${formatDuration(Date.now() - startedAt)}`,
       );
@@ -54,12 +54,34 @@ export class IngestService {
 
     if (!chunks.length) throw new Error(`No text found in ${dataDir}`);
 
+    // The files are saved too, as ready, like an upload, so the list can show their size and time.
+    const uploadedAt = new Date();
+
     // Runs as one transaction, so a failed save keeps the old chunks.
     await this.prisma.$transaction([
       this.prisma.$executeRaw`DELETE FROM chunks`,
       // Saved answers were written from the old chunks.
       this.prisma.$executeRaw`DELETE FROM cached_answers`,
       ...chunks.map((chunk) => this.insertChunk(chunk)),
+      ...saved.map(({ source, content }) => {
+        // A copy, because Prisma wants a plain Uint8Array for bytes.
+        const bytes = new Uint8Array(content);
+        return this.prisma.document.upsert({
+          where: { name: source },
+          create: {
+            name: source,
+            content: bytes,
+            status: 'READY',
+            createdAt: uploadedAt,
+          },
+          update: {
+            content: bytes,
+            status: 'READY',
+            error: null,
+            createdAt: uploadedAt,
+          },
+        });
+      }),
     ]);
 
     return chunks.length;
