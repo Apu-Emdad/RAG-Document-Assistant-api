@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@app/infra/generated/prisma/client.js';
 import { extractText, getDocumentProxy } from 'unpdf';
 import { SUPPORTED_EXTENSIONS } from '@app/common/constants/documents.js';
+import { formatDuration } from '@app/common/utils/format-duration.util.js';
 import { OllamaService } from '@app/infra/ollama/ollama.service.js';
 import { PrismaService } from '@app/infra/prisma/prisma.service.js';
 
@@ -39,13 +40,16 @@ export class IngestService {
 
     const chunks: NewChunk[] = [];
     for (const source of files) {
+      const startedAt = Date.now();
       const text = await this.readText(
         source,
         await readFile(join(dataDir, source)),
       );
       const fileChunks = await this.embedText(source, text);
       chunks.push(...fileChunks);
-      this.logger.log(`${source}: ${fileChunks.length} chunks`);
+      this.logger.log(
+        `${source}: ${fileChunks.length} chunks in ${formatDuration(Date.now() - startedAt)}`,
+      );
     }
 
     if (!chunks.length) throw new Error(`No text found in ${dataDir}`);
