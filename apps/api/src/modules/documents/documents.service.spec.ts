@@ -58,6 +58,12 @@ describe('DocumentsService', () => {
       create: { name: 'guide.pdf' },
       update: { status: 'WAITING', error: null },
     });
+    // The whole upload shares one time, for a new file and for a replaced one.
+    expect(save.upsert.create.createdAt).toBeInstanceOf(Date);
+    expect(save.upsert.update.createdAt).toBe(save.upsert.create.createdAt);
+    expect(saveSecond.upsert.create.createdAt).toBe(
+      save.upsert.create.createdAt,
+    );
     expect(notify.sql).toContain('pg_notify');
     expect(notify.values).toEqual(['document_uploaded', 'guide.pdf']);
     expect(saveSecond.upsert.where.name).toBe('a.md');
@@ -114,6 +120,16 @@ describe('DocumentsService', () => {
     });
     // LIMIT is the page size and OFFSET skips the first page.
     expect(queryRaw.mock.calls[0].slice(1)).toEqual([2, 2]);
+  });
+
+  it('lists the newest upload first, and files without an upload time last', async () => {
+    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0 }]);
+
+    await service.list({});
+
+    expect(queryRaw.mock.calls[0][0].join('?')).toContain(
+      'ORDER BY d.created_at DESC NULLS LAST, n.name',
+    );
   });
 
   it('starts at page 1 with 20 files when no page is asked', async () => {

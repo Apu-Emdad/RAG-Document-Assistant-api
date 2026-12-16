@@ -52,13 +52,22 @@ export class DocumentsService {
       documents.set(name, new Uint8Array(file.buffer));
     }
 
+    // One time for the whole upload. The list shows the newest upload first, and a file that
+    // replaces an old one gets this time too, so it moves to the top.
+    const uploadedAt = new Date();
+
     // One transaction, so the worker is told only after the files are saved.
     await this.prisma.$transaction(
       [...documents].flatMap(([name, content]) => [
         this.prisma.document.upsert({
           where: { name },
-          create: { name, content },
-          update: { content, status: 'WAITING', error: null },
+          create: { name, content, createdAt: uploadedAt },
+          update: {
+            content,
+            status: 'WAITING',
+            error: null,
+            createdAt: uploadedAt,
+          },
         }),
         this.prisma
           .$queryRaw`SELECT pg_notify(${DOCUMENT_UPLOADED_CHANNEL}, ${name})::text AS sent`,
@@ -77,7 +86,10 @@ export class DocumentsService {
     };
   }
 
-  /** One page of files, sorted by name, with the total so the page knows when to stop loading. */
+  /**
+   * One page of files, the newest upload first, with the total so the page knows when to stop loading.
+   * Files that only have chunks (from `yarn ingest`) have no upload time, so they come last, by name.
+   */
   async list({ page = 1, pageSize = 20 }: ListDocumentsDto): Promise<Result> {
     const offset = (page - 1) * pageSize;
 
@@ -100,7 +112,7 @@ export class DocumentsService {
         FROM names n
         LEFT JOIN documents d ON d.name = n.name
         LEFT JOIN counts c ON c.source = n.name
-        ORDER BY n.name
+        ORDER BY d.created_at DESC NULLS LAST, n.name
         LIMIT ${pageSize} OFFSET ${offset}
       `,
       this.prisma.$queryRaw<{ total: number }[]>`
